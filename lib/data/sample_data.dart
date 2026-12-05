@@ -1,0 +1,40 @@
+import '../models/models.dart';
+
+final sampleCirculars = <Circular>[
+  Circular(
+    id: 'c1',
+    institution: 'জেলা প্রশাসকের কার্যালয়',
+    post: 'অফিস সহকারী কাম কম্পিউটার মুদ্রাক্ষরিক',
+    grade: 16,
+    education: 'HSC',
+    district: 'জয়পুরহাট',
+    maxAge: 32,
+    deadline: DateTime.now().add(const Duration(days: 12)),
+    applyUrl: 'https://example.teletalk.com.bd',
+    vacancies: 5,
+  ),
+  Circular(
+    id: 'c2',
+    institution: 'খাদ্য অধিদপ্তর',
+    post: 'অফিস সহায়ক',
+    grade: 20,
+    education: 'SSC',
+    district: 'সারাদেশ',
+    maxAge: 32,
+    deadline: DateTime.now().add(const Duration(days: 5)),
+    applyUrl: 'https://example.teletalk.com.bd',
+    vacancies: 120,
+  ),
+  Circular(
+    id: 'c3',
+    institution: 'প্রাথমিক শিক্ষা অধিদপ্তর',
+    post: 'হিসাব সহকারী',
+    grade: 16,
+    education: 'স্নাতক',
+    district: 'ঢাকা',
+    maxAge: 32,
+    deadline: DateTime.now().add(const Duration(days: 20)),
+    applyUrl: 'https://example.teletalk.com.bd',
+    vacancies: 18,
+  ),
+];
