@@ -12,12 +12,14 @@ import 'screens/tracker_screen.dart';
 import 'screens/update_screen.dart';
 import 'services/background_tasks.dart';
 import 'services/notification_service.dart';
+import 'services/theme_settings.dart';
 import 'services/update_service.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ThemeSettings.load();
   try {
     await MobileAds.instance.initialize();
   } catch (_) {}
@@ -36,31 +38,46 @@ class JobHubApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF009444)),
-      scaffoldBackgroundColor: const Color(0xFFF6FBF7),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
+      scaffoldBackgroundColor: const Color(0xFFF5F8FF),
       useMaterial3: true,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF3949AB),
+          foregroundColor: Colors.white,
+        ),
+      ),
     );
     final darkScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF009444),
+      seedColor: const Color(0xFF1565C0),
       brightness: Brightness.dark,
     );
     final darkBase = ThemeData(
       colorScheme: darkScheme,
       scaffoldBackgroundColor: darkScheme.surface,
       useMaterial3: true,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF283593),
+          foregroundColor: Colors.white,
+        ),
+      ),
     );
-    return MaterialApp(
-      title: 'Job Hub',
-      navigatorKey: navigatorKey,
-      debugShowCheckedModeBanner: false,
-      theme: base.copyWith(
-        textTheme: GoogleFonts.notoSerifBengaliTextTheme(base.textTheme),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeSettings.dark,
+      builder: (context, dark, _) => MaterialApp(
+        title: 'Job Hub',
+        navigatorKey: navigatorKey,
+        debugShowCheckedModeBanner: false,
+        theme: base.copyWith(
+          textTheme: GoogleFonts.notoSerifBengaliTextTheme(base.textTheme),
+        ),
+        darkTheme: darkBase.copyWith(
+          textTheme: GoogleFonts.notoSerifBengaliTextTheme(darkBase.textTheme),
+        ),
+        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+        home: const RootScreen(),
       ),
-      darkTheme: darkBase.copyWith(
-        textTheme: GoogleFonts.notoSerifBengaliTextTheme(darkBase.textTheme),
-      ),
-      themeMode: ThemeMode.system,
-      home: const RootScreen(),
     );
   }
 }

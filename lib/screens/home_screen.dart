@@ -6,7 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_controller.dart';
 import '../models/models.dart';
+import '../services/autofill_status_service.dart';
 import '../services/teletalk_service.dart';
+import '../services/theme_settings.dart';
 import 'designation_screen.dart';
 import 'pdf_screen.dart';
 
@@ -216,6 +218,153 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openNotifications() {
+    final c = widget.controller;
+    final list = TeletalkService.personalized(c.circulars, c.defaultProfile);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                'আপনার জন্য সার্কুলার (${bnNum(list.length)}টি)',
+                style: Theme.of(sheetContext)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (list.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: Text(
+                    'এখনো আপনার লক্ষ্যের সাথে মিলে এমন সার্কুলার পাওয়া যায়নি। প্রোফাইলে লক্ষ্য পদ ঠিক করে রাখুন।'),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final circular = list[i];
+                    return ListTile(
+                      leading: const Icon(Icons.work_outline),
+                      title: Text(circular.org),
+                      subtitle: Text(
+                        [
+                          circular.designations
+                              .take(2)
+                              .map((d) => d.title)
+                              .join(', '),
+                          if (circular.deadline != null)
+                            'শেষ তারিখ: ${bnDate(circular.deadline)}',
+                        ].join('\n'),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => DesignationScreen(
+                              controller: c,
+                              circular: circular,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSettings() async {
+    final store = widget.controller.store;
+    var notif = await store.circularNotificationsEnabled();
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'মেনু ও সেটিংস',
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 14),
+                const Text('থিম'),
+                const SizedBox(height: 6),
+                ValueListenableBuilder<bool>(
+                  valueListenable: ThemeSettings.dark,
+                  builder: (_, dark, __) => SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.light_mode),
+                        label: Text('নরমাল'),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.dark_mode),
+                        label: Text('ডার্ক'),
+                      ),
+                    ],
+                    selected: {dark},
+                    onSelectionChanged: (s) => ThemeSettings.setDark(s.first),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
+                  subtitle: const Text('আপনার লক্ষ্যের নতুন সার্কুলার এলে জানাবে'),
+                  value: notif,
+                  onChanged: (v) async {
+                    setSheet(() => notif = v);
+                    await store.setCircularNotificationsEnabled(v);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.auto_fix_high),
+                  title: const Text('অটোফিল সেটিংস'),
+                  subtitle: const Text(
+                      'Chrome-এর জন্য ঐচ্ছিক; অ্যাপের ভেতরের পূরণই মূল পথ'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => AutofillStatusService.openSettings(),
+                ),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.info_outline),
+                  title: Text('Job Hub'),
+                  subtitle: Text('সংস্করণ ৩০'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -301,8 +450,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: const Icon(Icons.notifications,
                                 color: Colors.white),
                           ),
-                          onPressed: () => setState(() => _tab = 0),
+                          onPressed: _openNotifications,
                           tooltip: 'আপনার জন্য সার্কুলার',
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.menu, color: Colors.white),
+                          onPressed: _openSettings,
+                          tooltip: 'মেনু ও সেটিংস',
                         ),
                       ],
                     ),
