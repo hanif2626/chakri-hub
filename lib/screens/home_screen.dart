@@ -1,0 +1,237 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../app_controller.dart';
+import '../models/models.dart';
+import '../services/teletalk_service.dart';
+import 'designation_screen.dart';
+
+/// বিজ্ঞাপনের জায়গা (পরে আসল বিজ্ঞাপন বসবে)।
+class AdBanner extends StatelessWidget {
+  const AdBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text('বিজ্ঞাপনের জায়গা',
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+    );
+  }
+}
+
+class HomeScreen extends StatefulWidget {
+  final AppController controller;
+  final VoidCallback onOpenProfile;
+  const HomeScreen(
+      {super.key, required this.controller, required this.onOpenProfile});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _tab = 0; // 0 = আপনার জন্য, 1 = সব সার্কুলার
+  String _query = '';
+
+  List<Circular> _visible() {
+    final c = widget.controller;
+    final base = _tab == 0
+        ? TeletalkService.personalized(c.circulars, c.defaultProfile)
+        : c.circulars;
+    if (_query.trim().isEmpty) return base;
+    final q = _query.trim().toLowerCase();
+    return base.where((circular) {
+      final hay = [
+        circular.orgName,
+        circular.orgNameBn,
+        ...circular.designations.map((d) => '${d.titleBn} ${d.titleEn}'),
+      ].join(' ').toLowerCase();
+      return hay.contains(q);
+    }).toList();
+  }
+
+  Future<void> _openPdf(Circular circular) async {
+    final c = widget.controller;
+    String? url;
+    for (final d in circular.designations) {
+      url = await c.teletalk.fetchAdvertisementUrl(d.primaryId);
+      if (url != null) break;
+    }
+    url ??= circular.designations.isNotEmpty
+        ? circular.designations.first.detailsUrl
+        : null;
+    if (!mounted || url == null) return;
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Widget _circularCard(Circular circular) {
+    final theme = Theme.of(context);
+    final days = circular.daysLeft;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(circular.org,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold)),
+                ),
+                if (days != null)
+                  Chip(
+                    label: Text(days < 0
+                        ? 'সময় শেষ'
+                        : 'আর ${bnNum(days)} দিন'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final d in circular.designations.take(3))
+              Text(
+                '• ${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}',
+                style: theme.textTheme.bodyMedium,
+              ),
+            if (circular.designations.length > 3)
+              Text('আরো ${bnNum(circular.designations.length - 3)}টি পদ…',
+                  style: theme.textTheme.bodySmall),
+            const SizedBox(height: 6),
+            if (circular.deadline != null)
+              Text('শেষ তারিখ: ${bnDate(circular.deadline)}',
+                  style: theme.textTheme.bodySmall),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DesignationScreen(
+                            controller: widget.controller,
+                            circular: circular),
+                      ),
+                    ),
+                    icon: const Icon(Icons.send),
+                    label: const Text('Apply'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openPdf(circular),
+                    icon: const Icon(Icons.picture_as_pdf),
+                    label: const Text('Circular PDF'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final profile = c.defaultProfile;
+    final visible = _visible();
+    return Scaffold(
+      appBar: AppBar(title: const Text('চাকুরি Hub')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (profile.targets.isNotEmpty)
+                  Text(
+                    'আপনার লক্ষ্য: ${profile.targets.join(' • ')}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                const SizedBox(height: 8),
+                TextField(
+                  decoration: const InputDecoration(
+                    hintText: 'প্রতিষ্ঠান বা পদ খুঁজুন…',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+                const SizedBox(height: 10),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('আপনার জন্য')),
+                    ButtonSegment(value: 1, label: Text('সব সার্কুলার')),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (s) => setState(() => _tab = s.first),
+                ),
+                if (c.circularsNote != null) ...[
+                  const SizedBox(height: 8),
+                  Text(c.circularsNote!,
+                      style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: c.circularsLoading && c.circulars.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : visible.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _tab == 0 && profile.targets.isEmpty
+                                    ? 'প্রোফাইলে আপনার লক্ষ্য পদ set করুন — তাহলে মিলে যাওয়া সার্কুলার এখানে আসবে।'
+                                    : 'কোনো সার্কুলার পাওয়া যায়নি।',
+                                textAlign: TextAlign.center,
+                              ),
+                              if (_tab == 0 && profile.targets.isEmpty) ...[
+                                const SizedBox(height: 12),
+                                FilledButton(
+                                  onPressed: widget.onOpenProfile,
+                                  child: const Text('প্রোফাইলে যাই'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: c.refreshCirculars,
+                        child: ListView.builder(
+                          itemCount: visible.length,
+                          itemBuilder: (_, i) => _circularCard(visible[i]),
+                        ),
+                      ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 6, 12, 10),
+            child: AdBanner(),
+          ),
+        ],
+      ),
+    );
+  }
+}

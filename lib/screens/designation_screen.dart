@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../app_controller.dart';
+import '../models/models.dart';
+
+/// সার্কুলারের পদগুলোর তালিকা। পদে Apply চাপলে আবেদনের ধাপ খোলে।
+class DesignationScreen extends StatelessWidget {
+  final AppController controller;
+  final Circular circular;
+  const DesignationScreen(
+      {super.key, required this.controller, required this.circular});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(circular.org)),
+      body: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: circular.designations.length,
+          itemBuilder: (context, i) {
+            final d = circular.designations[i];
+            final applied = controller.isApplied(d.id);
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(d.title,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    if (d.titleEn.isNotEmpty && d.titleEn != d.title)
+                      Text(d.titleEn,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 6),
+                    if (d.vacancy != null)
+                      Text('পদসংখ্যা: ${bnNum(d.vacancy)}টি'),
+                    if (circular.deadline != null)
+                      Text('শেষ তারিখ: ${bnDate(circular.deadline)}'),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ApplyGuideScreen(
+                                    controller: controller,
+                                    circular: circular,
+                                    designation: d),
+                              ),
+                            ),
+                            icon: const Icon(Icons.send),
+                            label: const Text('Apply'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        FilterChip(
+                          label: Text(applied ? 'আবেদন করা হয়েছে' : 'আবেদন হয়নি'),
+                          selected: applied,
+                          onSelected: (v) =>
+                              controller.setApplied(d.id, v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// আবেদনের ধাপ: প্রোফাইলের বাকি ঘর দেখিয়ে Chrome-এ ফর্ম খোলে।
+class ApplyGuideScreen extends StatelessWidget {
+  final AppController controller;
+  final Circular circular;
+  final Designation designation;
+  const ApplyGuideScreen({
+    super.key,
+    required this.controller,
+    required this.circular,
+    required this.designation,
+  });
+
+  Future<void> _openForm() async {
+    final url = designation.applyUrl.isNotEmpty
+        ? designation.applyUrl
+        : designation.detailsUrl;
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = controller.defaultProfile;
+    final missing = profile.missingTeletalkLabels();
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('আবেদন করুন')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(designation.title,
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(circular.org, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 20),
+          if (missing.isEmpty)
+            Card(
+              color: theme.colorScheme.primaryContainer,
+              child: const ListTile(
+                leading: Icon(Icons.check_circle),
+                title: Text('প্রোফাইল সম্পূর্ণ আছে'),
+                subtitle: Text('ফর্মে এক ট্যাপেই তথ্য বসবে।'),
+              ),
+            )
+          else
+            Card(
+              color: theme.colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('প্রোফাইলে এই ঘরগুলো বাকি আছে:',
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    for (final label in missing) Text('• $label'),
+                    const SizedBox(height: 8),
+                    const Text('ফর্মে এগুলো হাতে লিখতে হবে, অথবা আগে প্রোফাইলে পূরণ করে নিন।'),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          Text('কীভাবে আবেদন করবেন',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text(
+              '১. নিচের বোতামে চাপ দিলে আবেদনের ফর্ম Chrome-এ খুলবে।\n'
+              '২. ফর্মের ঘরে ট্যাপ করলে “চাকুরি Hub” অটোফিল সাজেশন আসবে — তাতে চাপ দিন।\n'
+              '৩. প্রথম ধাপে তথ্য বসার পর District/Examination বাছুন, তারপর আবার ঘরে ট্যাপ করে দ্বিতীয় ধাপের সাজেশনে চাপ দিন।\n'
+              '৪. Upazila ও Group নিজে বেছে নিন।\n'
+              '৫. সব মিলিয়ে দেখে Submit করুন, তারপর এখানে এসে “আবেদন করা হয়েছে” টিক দিন।'),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: _openForm,
+            icon: const Icon(Icons.open_in_browser),
+            label: const Text('ফর্ম খুলুন'),
+            style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16)),
+          ),
+          const SizedBox(height: 12),
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => SwitchListTile(
+              title: const Text('আবেদন করা হয়েছে'),
+              value: controller.isApplied(designation.id),
+              onChanged: (v) => controller.setApplied(designation.id, v),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
