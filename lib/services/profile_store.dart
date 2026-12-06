@@ -13,6 +13,27 @@ class ProfileStore {
   static const _seenDesignationsKey = 'seen_designation_ids_v1';
   static const _seenInitializedKey = 'seen_initialized_v1';
   static const _circularNotificationsKey = 'circular_notifications_v1';
+  static const _paymentsKey = 'payments_v1';
+
+  /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
+  Future<Map<String, Map<String, dynamic>>> loadPayments() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_paymentsKey);
+    if (raw == null) return {};
+    try {
+      final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      return map.map(
+          (k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> savePayments(
+      Map<String, Map<String, dynamic>> payments) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_paymentsKey, jsonEncode(payments));
+  }
 
   Future<List<ApplicantProfile>> loadProfiles() async {
     final prefs = await SharedPreferences.getInstance();

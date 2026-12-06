@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/filler_script.dart';
+import '../services/sms_payment_service.dart';
 
 /// Chrome-এর মতো full-screen ইন-অ্যাপ ব্রাউজার + ধাপে ধাপে ফর্ম ফিলার।
 /// Submit ব্যবহারকারী নিজে করেন; CAPTCHA-তে হাত দেওয়া হয় না।
@@ -37,6 +39,17 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   int _filled = 0;
   int _total = 0;
   List<String> _unresolved = [];
+
+  // SMS ফি পেমেন্ট অবস্থা
+  String? _payUserId;
+  String _payKeyword = '';
+  String? _payDeadline;
+  String _payStage = ''; // '' | waitingPin | confirm | waitingDone | paid
+  String? _payPin;
+  String? _payAmount;
+  String? _payPassword;
+  Timer? _payTimer;
+  final _pinController = TextEditingController();
 
   int get _percent => _total == 0 ? 0 : ((_filled / _total) * 100).round();
 
@@ -74,6 +87,34 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               );
               if (mounted) {
                 setState(() => _formReady = r.toString() == 'true');
+              }
+            } catch (_) {}
+            // Applicant's Copy পেজ হলে User ID ও SMS তথ্য পড়ে নিই।
+            try {
+              final t = await _web.runJavaScriptReturningResult(
+                "(function(){return document.body?document.body.innerText:'';})()",
+              );
+              var text = t.toString();
+              if (text.startsWith('"')) {
+                text = jsonDecode(text).toString();
+              }
+              final parsed = SmsPaymentService.parseApplicantCopy(text);
+              if (parsed != null && mounted && _payStage != 'paid') {
+                setState(() {
+                  _payUserId = parsed.userId;
+                  _payKeyword = parsed.keyword;
+                  _payDeadline = parsed.deadline;
+                });
+                await widget.controller.savePayment(widget.designation.id, {
+                  'userId': parsed.userId,
+                  'keyword': parsed.keyword,
+                  'feeDeadline': parsed.deadline,
+                  'paid': false,
+                  'org': widget.circular.org,
+                  'post': widget.designation.title,
+                  'applyUrl': widget.designation.applyUrl,
+                });
+                await widget.controller.setApplied(widget.designation.id, true);
               }
             } catch (_) {}
           },
@@ -168,6 +209,178 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     } else if (mounted) {
       Navigator.of(context).pop();
     }
+  }
+
+  @override
+  void dispose() {
+    _payTimer?.cancel();
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendSmsOrOpen(String body) async {
+    if (await SmsPaymentService.hasPermissions()) {
+      final subId = await SmsPaymentService.teletalkSubId();
+      if (await SmsPaymentService.send(body, subId: subId)) return;
+    }
+    final uri = Uri.parse('sms:16222?body=${Uri.encodeComponent(body)}');
+    await launchUrl(uri);
+  }
+
+  void _startPayPolling() {
+    _payTimer?.cancel();
+    _payTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+      for (final body in await SmsPaymentService.drainBodies()) {
+        final pin = SmsPaymentService.parsePinSms(body);
+        if (pin != null && _payStage == 'waitingPin' && mounted) {
+          setState(() {
+            _payPin = pin.pin;
+            _payAmount = pin.amount;
+            _pinController.text = pin.pin;
+            _payStage = 'confirm';
+          });
+        }
+        final ok = SmsPaymentService.parseSuccessSms(body);
+        if (ok != null && mounted) {
+          _payTimer?.cancel();
+          setState(() {
+            _payUserId = ok.userId;
+            _payPassword = ok.password;
+            _payStage = 'paid';
+          });
+          await widget.controller.savePayment(widget.designation.id, {
+            'userId': ok.userId,
+            'password': ok.password,
+            'keyword': _payKeyword,
+            'feeDeadline': _payDeadline,
+            'paid': true,
+            'org': widget.circular.org,
+            'post': widget.designation.title,
+            'applyUrl': widget.designation.applyUrl,
+          });
+          await widget.controller.setApplied(widget.designation.id, true);
+        }
+      }
+    });
+  }
+
+  Future<void> _payStep1() async {
+    if (!await SmsPaymentService.hasPermissions()) {
+      await SmsPaymentService.requestPermissions();
+    }
+    await SmsPaymentService.drainBodies();
+    setState(() => _payStage = 'waitingPin');
+    _startPayPolling();
+    await _sendSmsOrOpen('$_payKeyword $_payUserId');
+  }
+
+  Future<void> _payStep2() async {
+    final pin = _pinController.text.trim();
+    if (pin.isEmpty) return;
+    setState(() {
+      _payPin = pin;
+      _payStage = 'waitingDone';
+    });
+    _startPayPolling();
+    await _sendSmsOrOpen('$_payKeyword YES $pin');
+  }
+
+  Widget _paymentCard(ThemeData theme) {
+    return Material(
+      color: theme.colorScheme.surface,
+      elevation: 6,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _payStage == 'paid'
+                  ? 'ফি দেওয়া হয়েছে ✓'
+                  : 'আবেদন জমা হয়েছে — এখন ফি দিন',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'User ID: $_payUserId'
+              '${_payDeadline != null ? '\nফি দেওয়ার শেষ সময়: $_payDeadline' : ''}'
+              '${_payStage == 'paid' && _payPassword != null ? '\nPassword: $_payPassword (ট্র্যাকারে সেভ হয়েছে)' : ''}',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 10),
+            if (_payStage == '')
+              FilledButton.icon(
+                onPressed: _payStep1,
+                icon: const Icon(Icons.sms),
+                label: const Text('SMS দিয়ে ফি দিন (16222)'),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50)),
+              )
+            else if (_payStage == 'waitingPin') ...[
+              const Row(
+                children: [
+                  SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  SizedBox(width: 10),
+                  Expanded(
+                      child: Text(
+                          'PIN-এর SMS-এর জন্য অপেক্ষা করছি… এলে নিজে বসে যাবে।')),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _pinController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'PIN (হাতে বসান)',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                      onPressed: _payStep2, child: const Text('পাঠান')),
+                ],
+              ),
+            ] else if (_payStage == 'confirm') ...[
+              Text(
+                'PIN পাওয়া গেছে। ${_payAmount != null ? 'টাকা কাটবে: ৳$_payAmount। ' : ''}নিশ্চিত করে দ্বিতীয় SMS পাঠান।',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _payStep2,
+                icon: const Icon(Icons.check),
+                label: Text(
+                    'নিশ্চিত করুন${_payAmount != null ? ' — ৳$_payAmount কাটবে' : ''}'),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50)),
+              ),
+            ] else if (_payStage == 'waitingDone')
+              const Row(
+                children: [
+                  SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  SizedBox(width: 10),
+                  Expanded(
+                      child: Text(
+                          'পেমেন্ট নিশ্চিতের SMS-এর জন্য অপেক্ষা করছি…')),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openInChrome() async {
@@ -268,8 +481,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   ),
                 ),
               ),
+            if (_payUserId != null) _paymentCard(theme),
             // ফিলার বার শুধু আবেদন ফর্ম এলে: বড় %, X/Y, পূরণ বোতাম।
-            if (_formReady || _filling || _done)
+            if (_payUserId == null && (_formReady || _filling || _done))
               Material(
               color: theme.colorScheme.surface,
               elevation: 4,

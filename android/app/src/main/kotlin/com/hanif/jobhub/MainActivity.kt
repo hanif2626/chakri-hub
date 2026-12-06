@@ -1,12 +1,20 @@
 package com.hanif.jobhub
 
+import android.Manifest
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
 import android.view.autofill.AutofillManager
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import org.json.JSONArray
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -26,6 +34,35 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jobhub/sms")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasPermissions" -> result.success(hasSmsPermissions())
+                    "requestPermissions" -> {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(
+                                Manifest.permission.SEND_SMS,
+                                Manifest.permission.RECEIVE_SMS,
+                                Manifest.permission.READ_PHONE_STATE
+                            ),
+                            4242
+                        )
+                        result.success(true)
+                    }
+                    "getSims" -> result.success(getSims())
+                    "sendSms" -> result.success(
+                        sendSms(
+                            call.argument<String>("number") ?: "16222",
+                            call.argument<String>("body") ?: "",
+                            call.argument<Int>("subId")
+                        )
+                    )
+                    "drainInbox" -> result.success(drainInbox())
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jobhub/settings")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -34,6 +71,73 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun hasSmsPermissions(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this, Manifest.permission.SEND_SMS
+        ) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECEIVE_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun getSims(): List<Map<String, Any?>> {
+        return try {
+            val sm = getSystemService(SubscriptionManager::class.java)
+            (sm?.activeSubscriptionInfoList ?: emptyList()).map { info ->
+                mapOf(
+                    "subId" to info.subscriptionId,
+                    "slot" to info.simSlotIndex,
+                    "carrier" to (info.carrierName?.toString() ?: ""),
+                    "display" to (info.displayName?.toString() ?: "")
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun sendSms(number: String, body: String, subId: Int?): Boolean {
+        return try {
+            val manager = if (subId != null && subId >= 0) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    getSystemService(SmsManager::class.java)
+                        .createForSubscriptionId(subId)
+                } else {
+                    @Suppress("DEPRECATION")
+                    SmsManager.getSmsManagerForSubscriptionId(subId)
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(SmsManager::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getDefault()
+            }
+            manager.sendTextMessage(number, null, body, null, null)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun drainInbox(): List<Map<String, Any?>> {
+        val prefs = getSharedPreferences("sms_inbox", Context.MODE_PRIVATE)
+        val raw = prefs.getString("items", "[]") ?: "[]"
+        prefs.edit().putString("items", "[]").apply()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                mapOf(
+                    "from" to o.optString("from"),
+                    "body" to o.optString("body"),
+                    "at" to o.optLong("at")
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private fun installApk(path: String): Boolean {

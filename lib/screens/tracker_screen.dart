@@ -80,9 +80,21 @@ class TrackerScreen extends StatelessWidget {
                     child: SwitchListTile(
                       title: Text(row.designation.title),
                       subtitle: Text(
-                        row.circular.deadline == null
-                            ? row.circular.org
-                            : '${row.circular.org}\nশেষ তারিখ: ${bnDate(row.circular.deadline)}',
+                        [
+                          row.circular.org,
+                          if (row.circular.deadline != null)
+                            'শেষ তারিখ: ${bnDate(row.circular.deadline)}',
+                          if (controller.paymentOf(row.designation.id)
+                              case final pay?) ...[
+                            pay['paid'] == true
+                                ? 'ফি দেওয়া হয়েছে ✓'
+                                : 'ফি বাকি আছে',
+                            if (pay['userId'] != null)
+                              'User ID: ${pay['userId']}',
+                            if (pay['password'] != null)
+                              'Password: ${pay['password']}',
+                          ],
+                        ].join('\n'),
                       ),
                       value: true,
                       onChanged: (_) =>

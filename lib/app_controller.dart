@@ -16,6 +16,7 @@ class AppController extends ChangeNotifier {
   String? circularsNote;
   bool circularsLoading = true;
   Set<String> applied = {};
+  Map<String, Map<String, dynamic>> payments = {};
   List<DocumentEntry> documents = [];
   bool circularNotifications = true;
   bool loaded = false;
@@ -32,6 +33,7 @@ class AppController extends ChangeNotifier {
   Future<void> load() async {
     profiles = await store.loadProfiles();
     applied = await store.loadApplied();
+    payments = await store.loadPayments();
     documents = await store.loadDocuments();
     circularNotifications = await store.circularNotificationsEnabled();
     loaded = true;
@@ -88,6 +90,16 @@ class AppController extends ChangeNotifier {
   }
 
   bool isApplied(String designationId) => applied.contains(designationId);
+
+  Map<String, dynamic>? paymentOf(String designationId) =>
+      payments[designationId];
+
+  Future<void> savePayment(
+      String designationId, Map<String, dynamic> record) async {
+    payments = {...payments, designationId: record};
+    await store.savePayments(payments);
+    notifyListeners();
+  }
 
   Future<void> setApplied(String designationId, bool value) async {
     if (value) {
