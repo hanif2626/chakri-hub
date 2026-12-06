@@ -161,7 +161,16 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               ],
             ),
           );
-          if (chosen != null && chosen.isNotEmpty) return [chosen];
+          if (chosen != null && chosen.isNotEmpty) {
+            try {
+              final copy = File(
+                  '${Directory.systemTemp.path}/upload_${DateTime.now().millisecondsSinceEpoch}.jpg');
+              await File(chosen).copy(copy.path);
+              return [copy.path];
+            } catch (_) {
+              return [chosen];
+            }
+          }
           if (chosen == null) return <String>[];
         }
         final result = await FilePicker.platform.pickFiles(
@@ -178,15 +187,10 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
         final fixed = <String>[];
         for (final path in paths) {
           try {
-            final lower = path.toLowerCase();
-            if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
-              final copy = File(
-                  '${Directory.systemTemp.path}/upload_${DateTime.now().millisecondsSinceEpoch}.jpg');
-              await File(path).copy(copy.path);
-              fixed.add(copy.path);
-            } else {
-              fixed.add(path);
-            }
+            final copy = File(
+                '${Directory.systemTemp.path}/upload_${DateTime.now().millisecondsSinceEpoch}.jpg');
+            await File(path).copy(copy.path);
+            fixed.add(copy.path);
           } catch (_) {
             fixed.add(path);
           }
