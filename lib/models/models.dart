@@ -187,7 +187,7 @@ class ApplicantProfile {
     ProfileField('fatherBn', 'পিতার নাম (বাংলা)', ''),
     ProfileField('motherEn', 'মাতার নাম (ইংরেজি)', ''),
     ProfileField('motherBn', 'মাতার নাম (বাংলা)', ''),
-    ProfileField('dob', 'জন্মতারিখ', 'dd/mm/yyyy'),
+    ProfileField('dob', 'জন্মতারিখ', 'yyyy-mm-dd'),
     ProfileField('nid', 'জাতীয় পরিচয়পত্র (NID) নম্বর', ''),
     ProfileField('birthReg', 'জন্মনিবন্ধন নম্বর', ''),
     ProfileField('passportNo', 'পাসপোর্ট নম্বর', ''),

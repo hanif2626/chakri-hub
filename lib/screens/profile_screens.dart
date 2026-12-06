@@ -196,7 +196,81 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     }
   }
 
+  DateTime? _parseDob(String raw) {
+    final value = raw.trim();
+    DateTime? checked(int year, int month, int day) {
+      final date = DateTime(year, month, day);
+      return date.year == year && date.month == month && date.day == day
+          ? date
+          : null;
+    }
+
+    final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(value);
+    if (iso != null) {
+      return checked(
+        int.parse(iso.group(1)!),
+        int.parse(iso.group(2)!),
+        int.parse(iso.group(3)!),
+      );
+    }
+    final local = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$')
+        .firstMatch(value);
+    if (local != null) {
+      return checked(
+        int.parse(local.group(3)!),
+        int.parse(local.group(2)!),
+        int.parse(local.group(1)!),
+      );
+    }
+    return null;
+  }
+
+  String _formatDob(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDob() async {
+    final controller = _text['dob'];
+    final firstDate = DateTime(1950, 1, 1);
+    final lastDate = DateTime.now();
+    var initialDate =
+        _parseDob(controller?.text ?? widget.profile.get('dob')) ??
+        DateTime(2000, 1, 1);
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (picked == null || !mounted) return;
+    final formatted = _formatDob(picked);
+    controller?.text = formatted;
+    setState(() => widget.profile.set('dob', formatted));
+  }
+
+  Widget _dobField(ProfileField f) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: _text[f.key],
+        readOnly: true,
+        onTap: _pickDob,
+        decoration: InputDecoration(
+          labelText: f.label,
+          hintText: f.hint.isEmpty ? null : f.hint,
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.calendar_month),
+            onPressed: _pickDob,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _field(ProfileField f) {
+    if (f.key == 'dob') return _dobField(f);
     final p = widget.profile;
     final opts = ApplicantProfile.options[f.key];
     if (opts != null) {
@@ -232,6 +306,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   Widget _yesNo(String key, String label) {
     final p = widget.profile;
     final current = p.valueForAutofill(key);
+    const numberKeys = {
+      'nidHas': 'nid',
+      'birthRegHas': 'birthReg',
+      'passportHas': 'passportNo',
+    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -244,8 +323,15 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ],
             selected: current.isEmpty ? <String>{} : {current},
             emptySelectionAllowed: true,
-            onSelectionChanged: (s) =>
-                setState(() => p.set(key, s.isEmpty ? '' : s.first)),
+            onSelectionChanged: (s) => setState(() {
+              final value = s.isEmpty ? '' : s.first;
+              p.set(key, value);
+              final numberKey = numberKeys[key];
+              if (value == 'No' && numberKey != null) {
+                p.set(numberKey, '');
+                _text[numberKey]?.clear();
+              }
+            }),
           ),
         ],
       ),
@@ -336,11 +422,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('motherBn')),
             _field(_f('dob')),
             _yesNo('nidHas', 'National ID আছে?'),
-            _field(_f('nid')),
+            if (p.valueForAutofill('nidHas') == 'Yes') _field(_f('nid')),
             _yesNo('birthRegHas', 'Birth Registration আছে?'),
-            _field(_f('birthReg')),
+            if (p.valueForAutofill('birthRegHas') == 'Yes')
+              _field(_f('birthReg')),
             _yesNo('passportHas', 'Passport আছে?'),
-            _field(_f('passportNo')),
+            if (p.valueForAutofill('passportHas') == 'Yes')
+              _field(_f('passportNo')),
             _field(_f('mobile')),
             _field(_f('email')),
             _field(_f('gender')),
