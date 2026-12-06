@@ -1,17 +1,55 @@
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/teletalk_service.dart';
 import 'designation_screen.dart';
 
-/// বিজ্ঞাপনের জায়গা (পরে আসল বিজ্ঞাপন বসবে)।
-class AdBanner extends StatelessWidget {
+/// AdMob banner (এখন Google-এর টেস্ট বিজ্ঞাপন; আসল ID পরে বসবে)।
+class AdBanner extends StatefulWidget {
   const AdBanner({super.key});
+
+  @override
+  State<AdBanner> createState() => _AdBannerState();
+}
+
+class _AdBannerState extends State<AdBanner> {
+  BannerAd? _ad;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ad = BannerAd(
+      adUnitId: 'ca-app-pub-3940256099942544/6300978111',
+      size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (_) {
+          if (mounted) setState(() => _loaded = true);
+        },
+        onAdFailedToLoad: (ad, _) => ad.dispose(),
+      ),
+    )..load();
+  }
+
+  @override
+  void dispose() {
+    _ad?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_loaded && _ad != null) {
+      return SizedBox(
+        width: _ad!.size.width.toDouble(),
+        height: _ad!.size.height.toDouble(),
+        child: AdWidget(ad: _ad!),
+      );
+    }
     return Container(
       height: 56,
       alignment: Alignment.center,

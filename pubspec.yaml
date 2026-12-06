@@ -41,6 +41,7 @@ dependencies:
   google_fonts: ^6.3.3
   path_provider: ^2.1.6
   file_picker: ^10.3.3
+  google_mobile_ads: ^6.0.0
   permission_handler: ^11.4.0
   workmanager: ^0.10.10
   flutter_local_notifications: ^23.0.4

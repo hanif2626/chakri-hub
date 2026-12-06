@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'app_controller.dart';
 import 'screens/designation_screen.dart';
 import 'screens/documents_screen.dart';
@@ -16,6 +17,9 @@ final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await MobileAds.instance.initialize();
+  } catch (_) {}
   try {
     await NotificationService.initialize();
     await registerCircularCheckTask();
@@ -36,7 +40,7 @@ class ChakriHubApp extends StatelessWidget {
       useMaterial3: true,
     );
     return MaterialApp(
-      title: 'চাকুরি Hub',
+      title: 'Job Hub',
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: base.copyWith(
