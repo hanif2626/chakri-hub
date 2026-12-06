@@ -56,6 +56,8 @@ class ApplicantProfile {
         if (has('passportNo')) return 'Yes';
         final v = get('passportHas');
         return v.isNotEmpty ? v : (has('nid') ? 'No' : '');
+      case 'confirmMobile':
+        return get('mobile');
       case 'gradApplicable':
         return _gradKeys.any(has) ? 'Yes' : '';
       case 'mastersApplicable':
@@ -230,14 +232,14 @@ class ApplicantProfile {
     ProfileField('hscGpa', 'HSC GPA/ফলাফলের মান', ''),
     ProfileField('gradExam', 'স্নাতক পরীক্ষার নাম', ''),
     ProfileField('gradUniversity', 'স্নাতক বিশ্ববিদ্যালয়/প্রতিষ্ঠান', ''),
-    ProfileField('gradSubject', 'স্নাতক বিষয়', ''),
+    ProfileField('gradSubject', 'স্নাতক বিষয়/ডিগ্রি', ''),
     ProfileField('gradYear', 'স্নাতক পাসের সাল', ''),
     ProfileField('gradResultType', 'স্নাতক ফলাফলের ধরন', ''),
     ProfileField('gradResult', 'স্নাতক ফলাফল (CGPA/বিভাগ)', ''),
     ProfileField('gradDuration', 'স্নাতক কোর্সের মেয়াদ', ''),
     ProfileField('mastersExam', 'মাস্টার্স পরীক্ষার নাম', ''),
     ProfileField('mastersUniversity', 'মাস্টার্স বিশ্ববিদ্যালয়/প্রতিষ্ঠান', ''),
-    ProfileField('mastersSubject', 'মাস্টার্স বিষয়', ''),
+    ProfileField('mastersSubject', 'মাস্টার্স বিষয়/ডিগ্রি', ''),
     ProfileField('mastersYear', 'মাস্টার্স পাসের সাল', ''),
     ProfileField('mastersResultType', 'মাস্টার্স ফলাফলের ধরন', ''),
     ProfileField('mastersResult', 'মাস্টার্স ফলাফল (CGPA/বিভাগ)', ''),
@@ -324,6 +326,8 @@ class ApplicantProfile {
         'mastersExam': ['M.A', 'M.S.S', 'M.Sc', 'M.Com', 'M.B.A', 'L.L.M', 'Kamil', 'Masters Equivalent'],
         'gradUniversity': universities,
         'mastersUniversity': universities,
+        'gradSubject': ['B.A', 'B.B.A', 'B.B.S', 'B.com', 'B.S.S', 'B.Sc', 'L.L.B', 'Other'],
+        'mastersSubject': ['M.A', 'M.B.A', 'M.S.S', 'M.Com', 'M.Sc', 'L.L.M', 'Other'],
         'gradDuration': ['03 Years', '04 Years', '05 Years'],
         'mastersDuration': ['01 Year', '1.5 Years', '02 Years', '2.5 Years', '03 Years', '3+ Years'],
       };

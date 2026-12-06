@@ -11,7 +11,7 @@ String buildFillerScript(ApplicantProfile profile) {
     final v = profile.valueForAutofill(f.key);
     if (v.isNotEmpty) data[f.key] = v;
   }
-  for (final k in [...ApplicantProfile.hasKeys, 'gradApplicable', 'mastersApplicable']) {
+  for (final k in [...ApplicantProfile.hasKeys, 'gradApplicable', 'mastersApplicable', 'confirmMobile']) {
     final v = profile.valueForAutofill(k);
     if (v.isNotEmpty) data[k] = v;
   }
@@ -212,6 +212,7 @@ const _script = r'''
     {key:'nationality', selectOnly:true, bn:'জাতীয়তা', kw:['nationality','জাতীয়তা']},
     {key:'maritalStatus', selectOnly:true, bn:'বৈবাহিক অবস্থা', kw:['marital status','marital']},
     {key:'spouseName', inputOnly:true, bn:'স্বামী/স্ত্রীর নাম', kw:['spouse'], wait:3000},
+    {key:'confirmMobile', inputOnly:true, bn:'Confirm মোবাইল নম্বর', kw:['confirm mobile','confirm phone']},
     {key:'mobile', inputOnly:true, bn:'মোবাইল নম্বর', kw:['mobile','phone number','contact number']},
     {key:'email', inputOnly:true, bn:'ইমেইল', kw:['email','e-mail','email address']},
     {key:'nidHas', selectOnly:true, bn:'National ID (Yes/No)', kw:['national id','nid']},
@@ -253,7 +254,7 @@ const _script = r'''
     {key:'gradApplicable', bn:'Graduation — If Applicable', kw:['graduation','if applicable'], section:'grad'},
     {key:'gradExam', selectOnly:true, bn:'স্নাতক পরীক্ষার নাম', kw:['examination'], section:'grad', wait:3000},
     {key:'gradUniversity', selectOnly:true, bn:'স্নাতক বিশ্ববিদ্যালয়', kw:['university','institute'], section:'grad'},
-    {key:'gradSubject', selectOnly:true, bn:'স্নাতক বিষয়', kw:['subject'], section:'grad', wait:6000},
+    {key:'gradSubject', selectOnly:true, bn:'স্নাতক বিষয়/ডিগ্রি', kw:['subject','degree'], section:'grad', wait:6000},
     {key:'gradYear', selectOnly:true, bn:'স্নাতক পাসের সাল', kw:['passing year','year'], section:'grad'},
     {key:'gradResultType', selectOnly:true, bn:'স্নাতক ফলাফলের ধরন', kw:['result'], section:'grad'},
     {key:'gradResult', inputOnly:true, bn:'স্নাতক ফলাফল', kw:['cgpa','result'], section:'grad', wait:3000},
@@ -261,7 +262,7 @@ const _script = r'''
     {key:'mastersApplicable', bn:'Masters — If Applicable', kw:['masters','if applicable'], section:'masters'},
     {key:'mastersExam', selectOnly:true, bn:'মাস্টার্স পরীক্ষার নাম', kw:['examination'], section:'masters', wait:3000},
     {key:'mastersUniversity', selectOnly:true, bn:'মাস্টার্স বিশ্ববিদ্যালয়', kw:['university','institute'], section:'masters'},
-    {key:'mastersSubject', selectOnly:true, bn:'মাস্টার্স বিষয়', kw:['subject'], section:'masters', wait:6000},
+    {key:'mastersSubject', selectOnly:true, bn:'মাস্টার্স বিষয়/ডিগ্রি', kw:['subject','degree'], section:'masters', wait:6000},
     {key:'mastersYear', selectOnly:true, bn:'মাস্টার্স পাসের সাল', kw:['passing year','year'], section:'masters'},
     {key:'mastersResultType', selectOnly:true, bn:'মাস্টার্স ফলাফলের ধরন', kw:['result'], section:'masters'},
     {key:'mastersResult', inputOnly:true, bn:'মাস্টার্স ফলাফল', kw:['cgpa','result'], section:'masters', wait:3000},

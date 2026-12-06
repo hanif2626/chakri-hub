@@ -219,10 +219,6 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   }
 
   Future<void> _sendSmsOrOpen(String body) async {
-    if (await SmsPaymentService.hasPermissions()) {
-      final subId = await SmsPaymentService.teletalkSubId();
-      if (await SmsPaymentService.send(body, subId: subId)) return;
-    }
     final uri = Uri.parse('sms:16222?body=${Uri.encodeComponent(body)}');
     await launchUrl(uri);
   }
@@ -265,9 +261,6 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   }
 
   Future<void> _payStep1() async {
-    if (!await SmsPaymentService.hasPermissions()) {
-      await SmsPaymentService.requestPermissions();
-    }
     await SmsPaymentService.drainBodies();
     setState(() => _payStage = 'waitingPin');
     _startPayPolling();
@@ -328,7 +321,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   SizedBox(width: 10),
                   Expanded(
                       child: Text(
-                          'PIN-এর SMS-এর জন্য অপেক্ষা করছি… এলে নিজে বসে যাবে।')),
+                          'SMS পাঠিয়ে ফিরে আসুন। ফিরতি SMS-এর PIN এখানে বসান।')),
                 ],
               ),
               const SizedBox(height: 8),
@@ -374,7 +367,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   SizedBox(width: 10),
                   Expanded(
                       child: Text(
-                          'পেমেন্ট নিশ্চিতের SMS-এর জন্য অপেক্ষা করছি…')),
+                          'দ্বিতীয় SMS পাঠানো হয়েছে। ফিরতি SMS এলে User ID ও Password ট্র্যাকারে বসান।')),
                 ],
               ),
           ],
