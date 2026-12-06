@@ -114,12 +114,23 @@ const _script = r'''
     });
   }
   function findField(def){
-    var best=null, bestScore=0;
+    var cands=[];
     fields().forEach(function(el){
+      var tag = el.tagName.toLowerCase();
+      if(def.selectOnly && tag!=='select') return;
+      if(def.inputOnly && tag==='select') return;
       var txt = norm(labelText(el));
       var score=0;
       def.kw.forEach(function(k){ if(txt.indexOf(norm(k))>=0) score+=k.length; });
       if(score===0) return;
+      cands.push({el:el, score:score});
+    });
+    if(def.pairOrder!==undefined && cands.length>def.pairOrder){
+      return cands[def.pairOrder].el;
+    }
+    var best=null, bestScore=0;
+    cands.forEach(function(c){
+      var el=c.el, score=c.score;
       if(def.section){
         var sec = sectionOf(el);
         if(def.section==='present'||def.section==='permanent'){
@@ -155,7 +166,7 @@ const _script = r'''
     var val = DATA[def.key];
     if(!val) return true;
     var el = await waitField(def, def.wait||1500);
-    if(!el) return false;
+    if(!el) return !!def.optional;
     var tag = el.tagName.toLowerCase();
     var type = (el.type||'').toLowerCase();
     if(tag==='select'){
@@ -177,72 +188,72 @@ const _script = r'''
     return norm(el.value)===norm(val) || (el.value||'').length>0;
   }
   var DEFS = [
-    {key:'nameEn', bn:'নাম (ইংরেজি)', kw:["applicant name","applicant's name","name english","full name"]},
-    {key:'nameBn', bn:'নাম (বাংলা)', kw:['name bangla','নাম (বাংলা)','bangla name']},
-    {key:'fatherEn', bn:'পিতার নাম (ইংরেজি)', kw:["father's name","father name"]},
-    {key:'fatherBn', bn:'পিতার নাম (বাংলা)', kw:['father bangla','পিতার নাম (বাংলা)']},
-    {key:'motherEn', bn:'মাতার নাম (ইংরেজি)', kw:["mother's name","mother name"]},
-    {key:'motherBn', bn:'মাতার নাম (বাংলা)', kw:['mother bangla','মাতার নাম (বাংলা)']},
-    {key:'dob', bn:'জন্মতারিখ', kw:['date of birth','birth date','dob','জন্মতারিখ']},
-    {key:'gender', bn:'লিঙ্গ', kw:['gender','sex','লিঙ্গ']},
-    {key:'religion', bn:'ধর্ম', kw:['religion','ধর্ম']},
-    {key:'nationality', bn:'জাতীয়তা', kw:['nationality','জাতীয়তা']},
-    {key:'maritalStatus', bn:'বৈবাহিক অবস্থা', kw:['marital status','marital']},
-    {key:'spouseName', bn:'স্বামী/স্ত্রীর নাম', kw:['spouse'], wait:3000},
-    {key:'mobile', bn:'মোবাইল নম্বর', kw:['mobile','phone number','contact number']},
-    {key:'email', bn:'ইমেইল', kw:['email','e-mail']},
-    {key:'nidHas', bn:'National ID (Yes/No)', kw:['national id','nid']},
-    {key:'nid', bn:'NID নম্বর', kw:['nid number','national id number','nid no'], wait:3000},
-    {key:'birthRegHas', bn:'Birth Registration (Yes/No)', kw:['birth registration']},
-    {key:'birthReg', bn:'জন্মনিবন্ধন নম্বর', kw:['birth registration number','birth reg'], wait:3000},
-    {key:'passportHas', bn:'Passport (Yes/No)', kw:['passport']},
-    {key:'passportNo', bn:'পাসপোর্ট নম্বর', kw:['passport number','passport no'], wait:3000},
-    {key:'quota', bn:'কোটা', kw:['quota','কোটা']},
-    {key:'departmentalStatus', bn:'বিভাগীয় অবস্থা', kw:['departmental','govt employee']},
-    {key:'presentCareOf', bn:'বর্তমান ঠিকানা — Care of', kw:['care of'], section:'present'},
-    {key:'presentVillage', bn:'বর্তমান ঠিকানা — গ্রাম/রোড/বাসা', kw:['village','road','house','গ্রাম'], section:'present'},
-    {key:'presentPostOffice', bn:'বর্তমান ঠিকানা — ডাকঘর', kw:['post office'], section:'present'},
-    {key:'presentPostCode', bn:'বর্তমান ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'present'},
-    {key:'presentDistrict', bn:'বর্তমান ঠিকানা — জেলা', kw:['district','জেলা'], section:'present'},
-    {key:'presentUpazila', bn:'বর্তমান ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'present', wait:6000},
-    {key:'permanentCareOf', bn:'স্থায়ী ঠিকানা — Care of', kw:['care of'], section:'permanent'},
-    {key:'permanentVillage', bn:'স্থায়ী ঠিকানা — গ্রাম/রোড/বাসা', kw:['village','road','house','গ্রাম'], section:'permanent'},
-    {key:'permanentPostOffice', bn:'স্থায়ী ঠিকানা — ডাকঘর', kw:['post office'], section:'permanent'},
-    {key:'permanentPostCode', bn:'স্থায়ী ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'permanent'},
-    {key:'permanentDistrict', bn:'স্থায়ী ঠিকানা — জেলা', kw:['district','জেলা'], section:'permanent'},
-    {key:'permanentUpazila', bn:'স্থায়ী ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'permanent', wait:6000},
-    {key:'sscExam', bn:'SSC পরীক্ষার নাম', kw:['examination'], section:'ssc'},
-    {key:'sscGroup', bn:'SSC গ্রুপ', kw:['group','subject'], section:'ssc', wait:6000},
-    {key:'sscRoll', bn:'SSC রোল', kw:['roll'], section:'ssc'},
-    {key:'sscReg', bn:'SSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'ssc'},
-    {key:'sscBoard', bn:'SSC বোর্ড', kw:['board'], section:'ssc'},
-    {key:'sscYear', bn:'SSC পাসের সাল', kw:['passing year','year'], section:'ssc'},
-    {key:'sscResultType', bn:'SSC ফলাফলের ধরন', kw:['result'], section:'ssc'},
-    {key:'sscGpa', bn:'SSC GPA', kw:['gpa','cgpa','result'], section:'ssc', wait:3000},
-    {key:'hscExam', bn:'HSC পরীক্ষার নাম', kw:['examination'], section:'hsc'},
-    {key:'hscGroup', bn:'HSC গ্রুপ', kw:['group','subject'], section:'hsc', wait:6000},
-    {key:'hscRoll', bn:'HSC রোল', kw:['roll'], section:'hsc'},
-    {key:'hscReg', bn:'HSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'hsc'},
-    {key:'hscBoard', bn:'HSC বোর্ড', kw:['board'], section:'hsc'},
-    {key:'hscYear', bn:'HSC পাসের সাল', kw:['passing year','year'], section:'hsc'},
-    {key:'hscResultType', bn:'HSC ফলাফলের ধরন', kw:['result'], section:'hsc'},
-    {key:'hscGpa', bn:'HSC GPA', kw:['gpa','cgpa','result'], section:'hsc', wait:3000},
+    {key:'nameEn', inputOnly:true, bn:'নাম (ইংরেজি)', kw:["applicant name","applicant's name","name english","full name"]},
+    {key:'nameBn', inputOnly:true, bn:'নাম (বাংলা)', kw:['name bangla','নাম (বাংলা)','bangla name']},
+    {key:'fatherEn', inputOnly:true, bn:'পিতার নাম (ইংরেজি)', kw:["father's name","father name"]},
+    {key:'fatherBn', inputOnly:true, bn:'পিতার নাম (বাংলা)', kw:['father bangla','পিতার নাম (বাংলা)']},
+    {key:'motherEn', inputOnly:true, bn:'মাতার নাম (ইংরেজি)', kw:["mother's name","mother name"]},
+    {key:'motherBn', inputOnly:true, bn:'মাতার নাম (বাংলা)', kw:['mother bangla','মাতার নাম (বাংলা)']},
+    {key:'dob', inputOnly:true, bn:'জন্মতারিখ', kw:['date of birth','birth date','dob','জন্মতারিখ']},
+    {key:'gender', selectOnly:true, bn:'লিঙ্গ', kw:['gender','sex','লিঙ্গ']},
+    {key:'religion', selectOnly:true, bn:'ধর্ম', kw:['religion','ধর্ম']},
+    {key:'nationality', selectOnly:true, bn:'জাতীয়তা', kw:['nationality','জাতীয়তা']},
+    {key:'maritalStatus', selectOnly:true, bn:'বৈবাহিক অবস্থা', kw:['marital status','marital']},
+    {key:'spouseName', inputOnly:true, bn:'স্বামী/স্ত্রীর নাম', kw:['spouse'], wait:3000},
+    {key:'mobile', inputOnly:true, bn:'মোবাইল নম্বর', kw:['mobile','phone number','contact number']},
+    {key:'email', inputOnly:true, bn:'ইমেইল', kw:['email','e-mail','email address']},
+    {key:'nidHas', selectOnly:true, bn:'National ID (Yes/No)', kw:['national id','nid']},
+    {key:'nid', inputOnly:true, bn:'NID নম্বর', kw:['nid number','national id number','nid no'], wait:3000},
+    {key:'birthRegHas', selectOnly:true, bn:'Birth Registration (Yes/No)', kw:['birth registration']},
+    {key:'birthReg', inputOnly:true, bn:'জন্মনিবন্ধন নম্বর', kw:['birth registration number','birth reg'], wait:3000},
+    {key:'passportHas', selectOnly:true, bn:'Passport (Yes/No)', kw:['passport']},
+    {key:'passportNo', inputOnly:true, bn:'পাসপোর্ট নম্বর', kw:['passport number','passport no'], wait:3000},
+    {key:'quota', selectOnly:true, bn:'কোটা', kw:['quota','কোটা']},
+    {key:'departmentalStatus', selectOnly:true, bn:'বিভাগীয় অবস্থা', kw:['departmental','govt employee']},
+    {key:'presentCareOf', inputOnly:true, pairOrder:0, bn:'বর্তমান ঠিকানা — Care of', kw:['care of'], section:'present'},
+    {key:'presentVillage', inputOnly:true, pairOrder:0, bn:'বর্তমান ঠিকানা — গ্রাম/রোড/বাসা', kw:['village','road','house','গ্রাম'], section:'present'},
+    {key:'presentPostOffice', inputOnly:true, pairOrder:0, bn:'বর্তমান ঠিকানা — ডাকঘর', kw:['post office'], section:'present'},
+    {key:'presentPostCode', inputOnly:true, pairOrder:0, bn:'বর্তমান ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'present'},
+    {key:'presentDistrict', selectOnly:true, pairOrder:0, bn:'বর্তমান ঠিকানা — জেলা', kw:['district','জেলা'], section:'present'},
+    {key:'presentUpazila', selectOnly:true, pairOrder:0, bn:'বর্তমান ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'present', wait:6000},
+    {key:'permanentCareOf', inputOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — Care of', kw:['care of'], section:'permanent'},
+    {key:'permanentVillage', inputOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — গ্রাম/রোড/বাসা', kw:['village','road','house','গ্রাম'], section:'permanent'},
+    {key:'permanentPostOffice', inputOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — ডাকঘর', kw:['post office'], section:'permanent'},
+    {key:'permanentPostCode', inputOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'permanent'},
+    {key:'permanentDistrict', selectOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — জেলা', kw:['district','জেলা'], section:'permanent'},
+    {key:'permanentUpazila', selectOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'permanent', wait:6000},
+    {key:'sscExam', selectOnly:true, bn:'SSC পরীক্ষার নাম', kw:['examination'], section:'ssc'},
+    {key:'sscGroup', selectOnly:true, bn:'SSC গ্রুপ', kw:['group','subject'], section:'ssc', wait:6000},
+    {key:'sscRoll', inputOnly:true, bn:'SSC রোল', kw:['roll'], section:'ssc'},
+    {key:'sscReg', inputOnly:true, optional:true, bn:'SSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'ssc'},
+    {key:'sscBoard', selectOnly:true, bn:'SSC বোর্ড', kw:['board'], section:'ssc'},
+    {key:'sscYear', selectOnly:true, bn:'SSC পাসের সাল', kw:['passing year','year'], section:'ssc'},
+    {key:'sscResultType', selectOnly:true, bn:'SSC ফলাফলের ধরন', kw:['result'], section:'ssc'},
+    {key:'sscGpa', inputOnly:true, bn:'SSC GPA', kw:['gpa','cgpa','result'], section:'ssc', wait:6000},
+    {key:'hscExam', selectOnly:true, bn:'HSC পরীক্ষার নাম', kw:['examination'], section:'hsc'},
+    {key:'hscGroup', selectOnly:true, bn:'HSC গ্রুপ', kw:['group','subject'], section:'hsc', wait:6000},
+    {key:'hscRoll', inputOnly:true, bn:'HSC রোল', kw:['roll'], section:'hsc'},
+    {key:'hscReg', inputOnly:true, optional:true, bn:'HSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'hsc'},
+    {key:'hscBoard', selectOnly:true, bn:'HSC বোর্ড', kw:['board'], section:'hsc'},
+    {key:'hscYear', selectOnly:true, bn:'HSC পাসের সাল', kw:['passing year','year'], section:'hsc'},
+    {key:'hscResultType', selectOnly:true, bn:'HSC ফলাফলের ধরন', kw:['result'], section:'hsc'},
+    {key:'hscGpa', inputOnly:true, bn:'HSC GPA', kw:['gpa','cgpa','result'], section:'hsc', wait:6000},
     {key:'gradApplicable', bn:'Graduation — If Applicable', kw:['graduation','if applicable'], section:'grad'},
-    {key:'gradExam', bn:'স্নাতক পরীক্ষার নাম', kw:['examination'], section:'grad', wait:3000},
-    {key:'gradUniversity', bn:'স্নাতক বিশ্ববিদ্যালয়', kw:['university','institute'], section:'grad'},
-    {key:'gradSubject', bn:'স্নাতক বিষয়', kw:['subject'], section:'grad', wait:6000},
-    {key:'gradYear', bn:'স্নাতক পাসের সাল', kw:['passing year','year'], section:'grad'},
-    {key:'gradResultType', bn:'স্নাতক ফলাফলের ধরন', kw:['result'], section:'grad'},
-    {key:'gradResult', bn:'স্নাতক ফলাফল', kw:['cgpa','result'], section:'grad', wait:3000},
-    {key:'gradDuration', bn:'স্নাতক কোর্সের মেয়াদ', kw:['duration','course duration'], section:'grad'},
+    {key:'gradExam', selectOnly:true, bn:'স্নাতক পরীক্ষার নাম', kw:['examination'], section:'grad', wait:3000},
+    {key:'gradUniversity', selectOnly:true, bn:'স্নাতক বিশ্ববিদ্যালয়', kw:['university','institute'], section:'grad'},
+    {key:'gradSubject', selectOnly:true, bn:'স্নাতক বিষয়', kw:['subject'], section:'grad', wait:6000},
+    {key:'gradYear', selectOnly:true, bn:'স্নাতক পাসের সাল', kw:['passing year','year'], section:'grad'},
+    {key:'gradResultType', selectOnly:true, bn:'স্নাতক ফলাফলের ধরন', kw:['result'], section:'grad'},
+    {key:'gradResult', inputOnly:true, bn:'স্নাতক ফলাফল', kw:['cgpa','result'], section:'grad', wait:3000},
+    {key:'gradDuration', selectOnly:true, bn:'স্নাতক কোর্সের মেয়াদ', kw:['duration','course duration'], section:'grad'},
     {key:'mastersApplicable', bn:'Masters — If Applicable', kw:['masters','if applicable'], section:'masters'},
-    {key:'mastersExam', bn:'মাস্টার্স পরীক্ষার নাম', kw:['examination'], section:'masters', wait:3000},
-    {key:'mastersUniversity', bn:'মাস্টার্স বিশ্ববিদ্যালয়', kw:['university','institute'], section:'masters'},
-    {key:'mastersSubject', bn:'মাস্টার্স বিষয়', kw:['subject'], section:'masters', wait:6000},
-    {key:'mastersYear', bn:'মাস্টার্স পাসের সাল', kw:['passing year','year'], section:'masters'},
-    {key:'mastersResultType', bn:'মাস্টার্স ফলাফলের ধরন', kw:['result'], section:'masters'},
-    {key:'mastersResult', bn:'মাস্টার্স ফলাফল', kw:['cgpa','result'], section:'masters', wait:3000},
-    {key:'mastersDuration', bn:'মাস্টার্স কোর্সের মেয়াদ', kw:['duration','course duration'], section:'masters'}
+    {key:'mastersExam', selectOnly:true, bn:'মাস্টার্স পরীক্ষার নাম', kw:['examination'], section:'masters', wait:3000},
+    {key:'mastersUniversity', selectOnly:true, bn:'মাস্টার্স বিশ্ববিদ্যালয়', kw:['university','institute'], section:'masters'},
+    {key:'mastersSubject', selectOnly:true, bn:'মাস্টার্স বিষয়', kw:['subject'], section:'masters', wait:6000},
+    {key:'mastersYear', selectOnly:true, bn:'মাস্টার্স পাসের সাল', kw:['passing year','year'], section:'masters'},
+    {key:'mastersResultType', selectOnly:true, bn:'মাস্টার্স ফলাফলের ধরন', kw:['result'], section:'masters'},
+    {key:'mastersResult', inputOnly:true, bn:'মাস্টার্স ফলাফল', kw:['cgpa','result'], section:'masters', wait:3000},
+    {key:'mastersDuration', selectOnly:true, bn:'মাস্টার্স কোর্সের মেয়াদ', kw:['duration','course duration'], section:'masters'}
   ];
   (async function(){
     var todo = DEFS.filter(function(d){ return !!DATA[d.key]; });

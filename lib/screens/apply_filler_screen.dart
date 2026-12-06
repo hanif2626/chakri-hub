@@ -59,6 +59,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
           },
           onPageFinished: (u) {
             if (mounted) setState(() => _urlText = u);
+            _web.runJavaScript(
+              "(function(){var w=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0,980);var s=(window.screen&&window.screen.width?window.screen.width:window.innerWidth)/w;if(s>0&&s<1){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+w+', initial-scale='+s+', maximum-scale=3, user-scalable=yes';}})();",
+            );
           },
           onNavigationRequest: (req) {
             final scheme = Uri.tryParse(req.url)?.scheme ?? '';
@@ -71,6 +74,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
       );
     final platform = _web.platform;
     if (platform is AndroidWebViewController) {
+      platform.setUseWideViewPort(true);
       platform.setOnShowFileSelector((params) async {
         final result = await FilePicker.platform.pickFiles(
           allowMultiple: params.mode == FileSelectorMode.openMultiple,
