@@ -191,7 +191,10 @@ const _script = r'''
       for(var i=0;i<group.length;i++){
         var r=group[i];
         var lab = norm(labelText(r)+' '+(r.value||''));
-        if(lab.indexOf(want)>=0 || norm(r.value)===want){ r.checked=true; fire(r); r.click && r.click(); refreshFields(); return true; }
+        if(lab.indexOf(want)>=0 || norm(r.value)===want || (type==='checkbox' && want==='yes')){
+          if(!r.checked){ r.click ? r.click() : (r.checked=true, fire(r)); }
+          refreshFields(); return r.checked;
+        }
       }
       return false;
     }
