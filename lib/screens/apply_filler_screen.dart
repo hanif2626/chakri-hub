@@ -225,6 +225,10 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   }
 
   Future<void> _sendSmsOrOpen(String body) async {
+    if (await SmsPaymentService.hasPermissions()) {
+      final subId = await SmsPaymentService.teletalkSubId();
+      if (await SmsPaymentService.send(body, subId: subId)) return;
+    }
     final uri = Uri.parse('sms:16222?body=${Uri.encodeComponent(body)}');
     await launchUrl(uri);
   }
@@ -267,6 +271,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   }
 
   Future<void> _payStep1() async {
+    if (!await SmsPaymentService.hasPermissions()) {
+      await SmsPaymentService.requestPermissions();
+    }
     await SmsPaymentService.drainBodies();
     setState(() => _payStage = 'waitingPin');
     _startPayPolling();
