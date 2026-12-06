@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -172,7 +173,25 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                 .whereType<String>()
                 .toList() ??
             <String>[];
-        return paths;
+        // WebView-তে ফাইলের নাম হারিয়ে গেলে টেলিটক .jpg চিনতে পারে না;
+        // তাই স্পষ্ট .jpg নামে কপি করে সেই পথ ফেরত দিই।
+        final fixed = <String>[];
+        for (final path in paths) {
+          try {
+            final lower = path.toLowerCase();
+            if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+              final copy = File(
+                  '${Directory.systemTemp.path}/upload_${DateTime.now().millisecondsSinceEpoch}.jpg');
+              await File(path).copy(copy.path);
+              fixed.add(copy.path);
+            } else {
+              fixed.add(path);
+            }
+          } catch (_) {
+            fixed.add(path);
+          }
+        }
+        return fixed;
       });
     }
     final uri = Uri.tryParse(widget.url);
