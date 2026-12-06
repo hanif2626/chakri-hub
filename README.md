@@ -1,7 +1,7 @@
-# চাকুরি Hub (Chakri Hub)
+# Job Hub
 
 সরকারি চাকরির সার্কুলার, আবেদন ও অটোফিলের জন্য আলাদা Flutter অ্যাপ
-(package: `com.hanif.chakrihub`)।
+(package: `com.hanif.jobhub`)।
 
 ## সুবিধা
 

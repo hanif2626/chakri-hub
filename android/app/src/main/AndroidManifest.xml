@@ -39,7 +39,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <service
-            android:name=".ChakriHubAutofillService"
+            android:name=".JobHubAutofillService"
             android:label="Job Hub অটোফিল"
             android:permission="android.permission.BIND_AUTOFILL_SERVICE"
             android:exported="true">

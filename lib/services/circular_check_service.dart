@@ -21,7 +21,7 @@ class NewCircularHit {
 /// বর্তমান পদ baseline হিসেবে সেভ হয় — পুরনো সার্কুলারে নোটিফিকেশন আসে না।
 class CircularCheckService {
   static const taskName = 'circularCheck';
-  static const uniqueName = 'chakrihub_circular_check';
+  static const uniqueName = 'jobhub_circular_check';
 
   /// সব সার্কুলারের সব পদের আইডি।
   static Set<String> allDesignationIds(List<Circular> all) => {

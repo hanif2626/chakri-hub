@@ -22,7 +22,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
   String? _error;
   StreamSubscription<DownloadProgress>? _sub;
 
-  static const _installChannel = MethodChannel('chakrihub/install');
+  static const _installChannel = MethodChannel('jobhub/install');
 
   @override
   void dispose() {

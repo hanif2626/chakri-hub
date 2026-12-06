@@ -41,7 +41,7 @@ class UpdateService {
     try {
       final res = await http.get(Uri.parse(updateCheckUrl), headers: {
         'accept': 'application/vnd.github+json',
-        'user-agent': 'ChakriHub/$appVersion',
+        'user-agent': 'JobHub/$appVersion',
       }).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       final m = Map<String, dynamic>.from(jsonDecode(res.body) as Map);
@@ -82,7 +82,7 @@ class UpdateService {
   Stream<DownloadProgress> downloadApk(UpdateInfo info,
       {required void Function(String path) onDone}) async* {
     final dir = await getApplicationCacheDirectory();
-    final file = File('${dir.path}/chakrihub-update.apk');
+    final file = File('${dir.path}/jobhub-update.apk');
     final client = http.Client();
     try {
       final request = http.Request('GET', Uri.parse(info.apkUrl));

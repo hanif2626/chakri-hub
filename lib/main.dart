@@ -26,11 +26,11 @@ Future<void> main() async {
   } catch (_) {
     // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }
-  runApp(const ChakriHubApp());
+  runApp(const JobHubApp());
 }
 
-class ChakriHubApp extends StatelessWidget {
-  const ChakriHubApp({super.key});
+class JobHubApp extends StatelessWidget {
+  const JobHubApp({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.hanif.chakrihub"
+    namespace = "com.hanif.jobhub"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -22,7 +22,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.hanif.chakrihub"
+        applicationId = "com.hanif.jobhub"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -37,7 +37,7 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH") ?: "chakri-hub.jks"
+            val keystorePath = System.getenv("KEYSTORE_PATH") ?: "job-hub.jks"
             storeFile = file(keystorePath)
             storePassword = System.getenv("STORE_PASSWORD")
             keyAlias = System.getenv("ALIAS")

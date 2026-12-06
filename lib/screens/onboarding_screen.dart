@@ -14,7 +14,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
-  static const _settingsChannel = MethodChannel('chakrihub/settings');
+  static const _settingsChannel = MethodChannel('jobhub/settings');
 
   Future<void> _openAutofillSettings() async {
     try {

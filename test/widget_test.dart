@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:chakrihub/main.dart';
-import 'package:chakrihub/models/models.dart';
-import 'package:chakrihub/services/circular_check_service.dart';
-import 'package:chakrihub/services/notification_service.dart';
-import 'package:chakrihub/services/profile_store.dart';
-import 'package:chakrihub/services/teletalk_service.dart';
-import 'package:chakrihub/services/update_service.dart';
+import 'package:jobhub/main.dart';
+import 'package:jobhub/models/models.dart';
+import 'package:jobhub/services/circular_check_service.dart';
+import 'package:jobhub/services/notification_service.dart';
+import 'package:jobhub/services/profile_store.dart';
+import 'package:jobhub/services/teletalk_service.dart';
+import 'package:jobhub/services/update_service.dart';
 
 void main() {
   testWidgets('app starts and shows title', (tester) async {
     SharedPreferences.setMockInitialValues({'setup_done_v1': true});
-    await tester.pumpWidget(const ChakriHubApp());
+    await tester.pumpWidget(const JobHubApp());
     // নেটওয়ার্ক টাইমআউট/রিট্রাই টাইমারগুলো শেষ হতে দিই (টেস্টে HTTP 400 ফেরত আসে)
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 30));

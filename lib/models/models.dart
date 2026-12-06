@@ -9,7 +9,7 @@ class ProfileField {
 }
 
 /// আবেদন প্রোফাইল — My Manager-এর ApplicantProfile থেকে নেওয়া Teletalk
-/// ঘর ও অপশন, Chakri Hub-এর নিজের মডেল হিসেবে। মানগুলো map-এ থাকে।
+/// ঘর ও অপশন, Job Hub-এর নিজের মডেল হিসেবে। মানগুলো map-এ থাকে।
 class ApplicantProfile {
   String id;
   String profileName;
