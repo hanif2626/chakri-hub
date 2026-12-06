@@ -42,6 +42,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
 
   // SMS ফি পেমেন্ট অবস্থা
   String? _payUserId;
+  bool _closedNotice = false;
   String _payKeyword = '';
   String? _payDeadline;
   String _payStage = ''; // '' | waitingPin | confirm | waitingDone | paid
@@ -97,6 +98,11 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               var text = t.toString();
               if (text.startsWith('"')) {
                 text = jsonDecode(text).toString();
+              }
+              if (mounted) {
+                setState(() => _closedNotice =
+                    text.contains('Previous Circulars') &&
+                        !text.contains('Application Form'));
               }
               final parsed = SmsPaymentService.parseApplicantCopy(text);
               if (parsed != null && mounted && _payStage != 'paid') {
@@ -454,7 +460,22 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             ),
             if (_loadProgress > 0 && _loadProgress < 100)
               LinearProgressIndicator(value: _loadProgress / 100),
-            Expanded(child: WebViewWidget(controller: _web)),
+            if (_closedNotice)
+              Container(
+                width: double.infinity,
+                color: theme.colorScheme.errorContainer,
+                padding: const EdgeInsets.all(12),
+                child: const Text(
+                  'এই সার্কুলারের আবেদন এখন বন্ধ আছে — সাইটে শুধু আগের সার্কুলার দেখাচ্ছে।',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            Expanded(
+              child: Container(
+                color: Colors.white,
+                child: WebViewWidget(controller: _web),
+              ),
+            ),
             if (_done && _unresolved.isNotEmpty)
               Container(
                 constraints: const BoxConstraints(maxHeight: 140),

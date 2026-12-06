@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.info_outline),
                   title: Text('Job Hub'),
-                  subtitle: Text('সংস্করণ ৩২'),
+                  subtitle: Text('সংস্করণ ৩৩'),
                 ),
               ],
             ),
