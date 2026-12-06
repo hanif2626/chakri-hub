@@ -1,0 +1,69 @@
+name: Build Chakri Hub APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore Gradle wrapper if missing
+        run: |
+          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            cd android && gradle wrapper --gradle-version 9.5.0
+          fi
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze || true
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build APK (arm64)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Prepare APK
+        run: |
+          mkdir -p output
+          find build/app/outputs/flutter-apk/ -name "*arm64-v8a-release.apk" -exec cp {} output/ChakriHub-arm64.apk \;
+          ls -lh output/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChakriHub-APK
+          path: output/ChakriHub-arm64.apk
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Chakri Hub v${{ github.run_number }}
+          files: output/ChakriHub-arm64.apk
