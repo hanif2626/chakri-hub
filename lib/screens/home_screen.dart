@@ -85,7 +85,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0; // 0 = আপনার জন্য, 1 = সব সার্কুলার
+  int _tab = 1; // 1 = সব সার্কুলার (প্রথমে), 0 = আপনার জন্য
   String _query = '';
 
   List<Circular> _visible() {
@@ -321,8 +321,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
                   segments: const [
-                    ButtonSegment(value: 0, label: Text('আপনার জন্য')),
                     ButtonSegment(value: 1, label: Text('সব সার্কুলার')),
+                    ButtonSegment(value: 0, label: Text('আপনার জন্য')),
                   ],
                   selected: {_tab},
                   onSelectionChanged: (s) => setState(() => _tab = s.first),

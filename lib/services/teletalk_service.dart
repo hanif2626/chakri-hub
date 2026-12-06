@@ -83,7 +83,7 @@ class TeletalkService {
     var total = 0;
     var seen = 0;
     for (var page = 1; page <= maxPages; page++) {
-      final body = await _get('$_api?page=$page&limit=20&org=1');
+      final body = await _get('$_api?page=$page&limit=100&org=1');
       final m = Map<String, dynamic>.from(jsonDecode(body) as Map);
       total = (m['count'] as num?)?.toInt() ?? total;
       final list = (m['govtJobs'] as List?) ?? const [];

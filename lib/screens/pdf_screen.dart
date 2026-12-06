@@ -136,16 +136,51 @@ class _PdfScreenState extends State<PdfScreen> {
       );
     }
     if (_path == null) {
+      final pct = ((_progress ?? 0) * 100).round();
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(value: _progress),
-            const SizedBox(height: 16),
-            Text(_progress == null || _progress == 0
-                ? 'PDF নামানো হচ্ছে…'
-                : 'PDF নামানো হচ্ছে… ${(_progress! * 100).round()}%'),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Card(
+            elevation: 2,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.picture_as_pdf,
+                      size: 36,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('সার্কুলার PDF নামানো হচ্ছে',
+                      style:
+                          TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(
+                    pct > 0 ? '$pct% হয়েছে' : 'একটু অপেক্ষা করুন…',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: pct > 0 ? _progress : null,
+                      minHeight: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     }

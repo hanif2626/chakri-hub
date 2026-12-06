@@ -66,7 +66,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
           onPageFinished: (u) async {
             if (mounted) setState(() => _urlText = u);
             _web.runJavaScript(
-              "(function(){var iw=window.innerWidth;var sw=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0);if(sw>iw){var s=iw/sw;var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+sw+', initial-scale='+s+', maximum-scale=3, user-scalable=yes';}else{var cw=0;var kids=document.body?document.body.children:[];for(var i=0;i<kids.length;i++){var r=kids[i].getBoundingClientRect();if(r.width>cw)cw=r.width;}if(cw>0&&cw<iw*0.92){document.body.style.zoom=Math.min(1.5,iw/cw);}}})();",
+              "(function(){var sw2=window.screen.width||window.innerWidth;var kids=document.body?document.body.children:[];var minL=1e9,maxR=0;for(var i=0;i<kids.length;i++){var r=kids[i].getBoundingClientRect();if(r.width>0){if(r.left<minL)minL=r.left;if(r.right>maxR)maxR=r.right;}}var cw=maxR-minL;if(cw<50)cw=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0);if(cw>50){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+Math.round(cw)+', initial-scale='+(sw2/cw)+', maximum-scale=3, user-scalable=yes';if(document.body)document.body.style.margin='0';}})();",
             );
             try {
               final r = await _web.runJavaScriptReturningResult(
@@ -268,8 +268,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   ),
                 ),
               ),
-            // সবসময় দৃশ্যমান ফিলার বার: বড় %, X/Y, পূরণ বোতাম।
-            Material(
+            // ফিলার বার শুধু আবেদন ফর্ম এলে: বড় %, X/Y, পূরণ বোতাম।
+            if (_formReady || _filling || _done)
+              Material(
               color: theme.colorScheme.surface,
               elevation: 4,
               child: Padding(
