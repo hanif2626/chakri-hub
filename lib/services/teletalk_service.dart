@@ -42,6 +42,18 @@ class TeletalkService {
     return DateTime(t.year, t.month, t.day);
   }
 
+  /// শুধু লাইভ সার্ভার থেকে সার্কুলার আনে; ব্যর্থ হলে null।
+  /// background নোটিফিকেশন চেকে এটাই ব্যবহৃত হয় — ক্যাশ বা নমুনা
+  /// ডেটা থেকে কখনো নোটিফিকেশন আসবে না।
+  Future<List<Circular>?> fetchLiveCirculars() async {
+    try {
+      final circulars = await _fetchAll();
+      return circulars.isEmpty ? null : circulars;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// সার্কুলার আনে। ফেরত: (তালিকা, নোট) — নোট থাকলে UI-তে ছোট করে দেখায়।
   Future<({List<Circular> circulars, String? note})> loadCirculars() async {
     try {

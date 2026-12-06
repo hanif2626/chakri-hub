@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'models/models.dart';
+import 'services/circular_check_service.dart';
 import 'services/profile_store.dart';
 import 'services/teletalk_service.dart';
+
+export 'utils/bn.dart';
 
 /// অ্যাপের মূল অবস্থা: প্রোফাইল, সার্কুলার, ট্র্যাকার, ডকুমেন্ট।
 class AppController extends ChangeNotifier {
@@ -14,6 +17,7 @@ class AppController extends ChangeNotifier {
   bool circularsLoading = true;
   Set<String> applied = {};
   List<DocumentEntry> documents = [];
+  bool circularNotifications = true;
   bool loaded = false;
 
   ApplicantProfile get defaultProfile {
@@ -29,9 +33,16 @@ class AppController extends ChangeNotifier {
     profiles = await store.loadProfiles();
     applied = await store.loadApplied();
     documents = await store.loadDocuments();
+    circularNotifications = await store.circularNotificationsEnabled();
     loaded = true;
     notifyListeners();
     await refreshCirculars();
+  }
+
+  Future<void> setCircularNotifications(bool value) async {
+    circularNotifications = value;
+    await store.setCircularNotificationsEnabled(value);
+    notifyListeners();
   }
 
   Future<void> refreshCirculars() async {
@@ -42,6 +53,11 @@ class AppController extends ChangeNotifier {
     circularsNote = result.note;
     circularsLoading = false;
     notifyListeners();
+    if (result.note == null) {
+      // লাইভ ডেটা এসেছে — ব্যবহারকারী অ্যাপেই দেখছেন, তাই নোটিফিকেশন
+      // ছাড়াই "দেখা" তালিকা হালনাগাদ হয়।
+      await CircularCheckService().processFetched(result.circulars, notify: false);
+    }
   }
 
   Future<void> saveProfiles() async {
@@ -94,22 +110,4 @@ class AppController extends ChangeNotifier {
     await store.saveDocuments(documents);
     notifyListeners();
   }
-}
-
-/// বাংলা সংখ্যায় রূপান্তর।
-String bnNum(Object? value) {
-  const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-  return value
-      .toString()
-      .split('')
-      .map((c) => (c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57)
-          ? digits[c.codeUnitAt(0) - 48]
-          : c)
-      .join();
-}
-
-String bnDate(DateTime? d) {
-  if (d == null) return '';
-  String two(int n) => n.toString().padLeft(2, '0');
-  return bnNum('${two(d.day)}/${two(d.month)}/${d.year}');
 }

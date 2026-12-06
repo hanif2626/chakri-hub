@@ -10,6 +10,9 @@ class ProfileStore {
   static const _setupDoneKey = 'setup_done_v1';
   static const _circularsCacheKey = 'circulars_cache_v1';
   static const _circularsCacheAtKey = 'circulars_cache_at_v1';
+  static const _seenDesignationsKey = 'seen_designation_ids_v1';
+  static const _seenInitializedKey = 'seen_initialized_v1';
+  static const _circularNotificationsKey = 'circular_notifications_v1';
 
   Future<List<ApplicantProfile>> loadProfiles() async {
     final prefs = await SharedPreferences.getInstance();
@@ -95,5 +98,40 @@ class ProfileStore {
     } catch (_) {
       return [];
     }
+  }
+
+  /// যেসব পদের (designation) সার্কুলার আগেই দেখা হয়েছে — নতুন সার্কুলার
+  /// শনাক্ত করতে ব্যবহৃত হয়, যাতে একই সার্কুলারে বারবার নোটিফিকেশন না আসে।
+  Future<Set<String>> loadSeenDesignationIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_seenDesignationsKey) ?? []).toSet();
+  }
+
+  Future<void> saveSeenDesignationIds(Set<String> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_seenDesignationsKey, ids.toList());
+  }
+
+  /// প্রথমবারের baseline সেভ হয়েছে কিনা। প্রথম চেকে সব বর্তমান সার্কুলার
+  /// "দেখা" ধরে নেওয়া হয় — নইলে পুরনো সব সার্কুলারে একসাথে নোটিফিকেশন আসত।
+  Future<bool> isSeenInitialized() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_seenInitializedKey) ?? false;
+  }
+
+  Future<void> setSeenInitialized() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_seenInitializedKey, true);
+  }
+
+  /// নতুন সার্কুলারের নোটিফিকেশন চালু আছে কিনা (ডিফল্ট: চালু)।
+  Future<bool> circularNotificationsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_circularNotificationsKey) ?? true;
+  }
+
+  Future<void> setCircularNotificationsEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_circularNotificationsKey, value);
   }
 }

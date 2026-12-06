@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../app_controller.dart';
 import '../models/models.dart';
 
@@ -21,6 +22,25 @@ class ProfileListScreen extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(12),
           children: [
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(Icons.notifications_active,
+                    color: teletalkGreen),
+                title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
+                subtitle: const Text(
+                    'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলার এলে জানিয়ে দেব'),
+                value: controller.circularNotifications,
+                onChanged: (v) async {
+                  await controller.setCircularNotifications(v);
+                  if (v) {
+                    try {
+                      await Permission.notification.request();
+                    } catch (_) {}
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
             for (final p in controller.profiles)
               Card(
                 child: ListTile(

@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chakrihub/main.dart';
 import 'package:chakrihub/models/models.dart';
+import 'package:chakrihub/services/circular_check_service.dart';
+import 'package:chakrihub/services/notification_service.dart';
+import 'package:chakrihub/services/profile_store.dart';
 import 'package:chakrihub/services/teletalk_service.dart';
 import 'package:chakrihub/services/update_service.dart';
 
@@ -72,5 +75,67 @@ void main() {
     final matched = TeletalkService.personalized([circular], profile);
     expect(matched.length, 1);
     expect(matched.first.designations.map((d) => d.id), ['d1']);
+  });
+
+  Circular makeCircular(String id, List<Designation> designations) => Circular(
+        id: id,
+        orgName: 'Org $id',
+        orgNameBn: 'প্রতিষ্ঠান $id',
+        designations: designations,
+      );
+
+  Designation makeDesignation(String id, String titleBn) => Designation(
+        id: id,
+        titleBn: titleBn,
+        titleEn: '',
+        applyUrl: '',
+        detailsUrl: '',
+      );
+
+  test('new circular detection only flags unseen personalized designations',
+      () {
+    final profile = ApplicantProfile(id: 'x', target1: 'অফিস সহায়ক');
+    final all = [
+      makeCircular('c1', [
+        makeDesignation('d1', 'অফিস সহায়ক'),
+        makeDesignation('d2', 'অফিস সহায়ক'),
+        makeDesignation('d3', 'গাড়ি চালক'),
+      ]),
+      makeCircular('c2', [makeDesignation('d4', 'গাড়ি চালক')]),
+    ];
+    // d1 আগেই দেখা — শুধু d2 নতুন; d3/d4 লক্ষ্যের সাথে মেলে না।
+    final hits = CircularCheckService.detectNew(all, profile, {'d1'});
+    expect(hits.length, 1);
+    expect(hits.first.circular.id, 'c1');
+    expect(hits.first.newDesignations.map((d) => d.id), ['d2']);
+    // সব দেখা থাকলে কিছুই নতুন নয়।
+    expect(
+      CircularCheckService.detectNew(all, profile, {'d1', 'd2', 'd3', 'd4'}),
+      isEmpty,
+    );
+    // লক্ষ্য না থাকলে personalized খালি — নোটিফিকেশন আসবে না।
+    final noTarget = ApplicantProfile(id: 'y');
+    expect(CircularCheckService.detectNew(all, noTarget, {}), isEmpty);
+  });
+
+  test('seen designation store round trip and notification toggle default',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = ProfileStore();
+    expect(await store.isSeenInitialized(), false);
+    expect(await store.circularNotificationsEnabled(), true);
+    await store.saveSeenDesignationIds({'d1', 'd2'});
+    await store.setSeenInitialized();
+    expect(await store.loadSeenDesignationIds(), {'d1', 'd2'});
+    expect(await store.isSeenInitialized(), true);
+    await store.setCircularNotificationsEnabled(false);
+    expect(await store.circularNotificationsEnabled(), false);
+  });
+
+  test('notification id is stable per circular', () {
+    expect(NotificationService.stableId('org-1|Food'),
+        NotificationService.stableId('org-1|Food'));
+    expect(NotificationService.stableId('org-1|Food'),
+        isNot(NotificationService.stableId('org-2|Food')));
   });
 }

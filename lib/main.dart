@@ -1,15 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_controller.dart';
+import 'screens/designation_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/profile_screens.dart';
 import 'screens/tracker_screen.dart';
 import 'screens/update_screen.dart';
+import 'services/background_tasks.dart';
+import 'services/notification_service.dart';
 import 'services/update_service.dart';
 
-void main() => runApp(const ChakriHubApp());
+final navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await NotificationService.initialize();
+    await registerCircularCheckTask();
+  } catch (_) {
+    // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
+  }
+  runApp(const ChakriHubApp());
+}
 
 class ChakriHubApp extends StatelessWidget {
   const ChakriHubApp({super.key});
@@ -23,6 +37,7 @@ class ChakriHubApp extends StatelessWidget {
     );
     return MaterialApp(
       title: 'চাকুরি Hub',
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: base.copyWith(
         textTheme: GoogleFonts.notoSerifBengaliTextTheme(base.textTheme),
@@ -50,7 +65,38 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void initState() {
     super.initState();
+    NotificationService.tappedPayload.addListener(_onNotificationTap);
     _init();
+  }
+
+  @override
+  void dispose() {
+    NotificationService.tappedPayload.removeListener(_onNotificationTap);
+    super.dispose();
+  }
+
+  void _onNotificationTap() =>
+      _handleNotificationPayload(NotificationService.tappedPayload.value);
+
+  /// নোটিফিকেশনে চাপ দিলে সেই সার্কুলারের পদ-তালিকায় যায়;
+  /// সার্কুলারটি না পেলে হোমের সার্কুলার তালিকায় থাকে।
+  void _handleNotificationPayload(String? payload) {
+    if (payload == null || !mounted) return;
+    if (payload.startsWith('circular:')) {
+      final id = payload.substring('circular:'.length);
+      for (final circular in _controller.circulars) {
+        if (circular.id == id) {
+          navigatorKey.currentState?.push(
+            MaterialPageRoute(
+              builder: (_) => DesignationScreen(
+                  controller: _controller, circular: circular),
+            ),
+          );
+          return;
+        }
+      }
+    }
+    setState(() => _index = 0);
   }
 
   Future<void> _init() async {
@@ -59,6 +105,8 @@ class _RootScreenState extends State<RootScreen> {
     _setupDone = await _controller.store.isSetupDone();
     _update = await updateFuture;
     if (mounted) setState(() => _updateChecked = true);
+    // নোটিফিকেশন থেকে অ্যাপ খুললে সেই সার্কুলারে যাই।
+    _handleNotificationPayload(NotificationService.launchPayload);
   }
 
   @override
