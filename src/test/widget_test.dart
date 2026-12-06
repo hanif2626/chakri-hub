@@ -1,0 +1,149 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jobhub/main.dart';
+import 'package:jobhub/models/models.dart';
+import 'package:jobhub/services/circular_check_service.dart';
+import 'package:jobhub/services/notification_service.dart';
+import 'package:jobhub/services/profile_store.dart';
+import 'package:jobhub/services/teletalk_service.dart';
+import 'package:jobhub/services/update_service.dart';
+
+void main() {
+  testWidgets('app starts and shows title', (tester) async {
+    SharedPreferences.setMockInitialValues({'setup_done_v1': true});
+    await tester.pumpWidget(const JobHubApp());
+    // নেটওয়ার্ক টাইমআউট/রিট্রাই টাইমারগুলো শেষ হতে দিই (টেস্টে HTTP 400 ফেরত আসে)
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 30));
+    }
+    expect(find.text('আপনার জন্য'), findsWidgets);
+  });
+
+  test('profile json round trip keeps values and targets', () {
+    final p = ApplicantProfile(
+      id: 'x',
+      isDefault: true,
+      target1: 'কম্পিউটার অপারেটর',
+      values: {'nameEn': 'Test Name', 'permanentDistrict': 'Joypurhat'},
+    );
+    final back = ApplicantProfile.fromJson(p.toJson());
+    expect(back.get('nameEn'), 'Test Name');
+    expect(back.isDefault, true);
+    expect(back.targets, ['কম্পিউটার অপারেটর']);
+  });
+
+  test('missing labels lists empty required fields by name only', () {
+    final p = ApplicantProfile(id: 'x');
+    final missing = p.missingTeletalkLabels();
+    expect(missing, contains('নাম (ইংরেজি)'));
+    expect(missing, contains('স্থায়ী ঠিকানা — জেলা'));
+  });
+
+  test('version compare', () {
+    expect(UpdateService.isNewer('1.0.1', '1.0.0'), true);
+    expect(UpdateService.isNewer('1.0.0', '1.0.0'), false);
+    expect(UpdateService.isNewer('0.9.9', '1.0.0'), false);
+  });
+
+  test('personalized matching uses target keywords', () {
+    final profile = ApplicantProfile(
+      id: 'x',
+      target1: 'অফিস সহায়ক',
+      values: {'permanentDistrict': 'Joypurhat'},
+    );
+    final circular = Circular(
+      id: 'c1',
+      orgName: 'Food Directorate',
+      orgNameBn: 'খাদ্য অধিদপ্তর',
+      designations: const [
+        Designation(
+          id: 'd1',
+          titleBn: 'অফিস সহায়ক',
+          titleEn: 'Office Support Staff',
+          applyUrl: '',
+          detailsUrl: '',
+        ),
+        Designation(
+          id: 'd2',
+          titleBn: 'গাড়ি চালক',
+          titleEn: 'Driver',
+          applyUrl: '',
+          detailsUrl: '',
+        ),
+      ],
+    );
+    final matched = TeletalkService.personalized([circular], profile);
+    expect(matched.length, 1);
+    expect(matched.first.designations.map((d) => d.id), ['d1']);
+  });
+
+  Circular makeCircular(String id, List<Designation> designations) => Circular(
+    id: id,
+    orgName: 'Org $id',
+    orgNameBn: 'প্রতিষ্ঠান $id',
+    designations: designations,
+  );
+
+  Designation makeDesignation(String id, String titleBn) => Designation(
+    id: id,
+    titleBn: titleBn,
+    titleEn: '',
+    applyUrl: '',
+    detailsUrl: '',
+  );
+
+  test(
+    'new circular detection only flags unseen personalized designations',
+    () {
+      final profile = ApplicantProfile(id: 'x', target1: 'অফিস সহায়ক');
+      final all = [
+        makeCircular('c1', [
+          makeDesignation('d1', 'অফিস সহায়ক'),
+          makeDesignation('d2', 'অফিস সহায়ক'),
+          makeDesignation('d3', 'গাড়ি চালক'),
+        ]),
+        makeCircular('c2', [makeDesignation('d4', 'গাড়ি চালক')]),
+      ];
+      // d1 আগেই দেখা — শুধু d2 নতুন; d3/d4 লক্ষ্যের সাথে মেলে না।
+      final hits = CircularCheckService.detectNew(all, profile, {'d1'});
+      expect(hits.length, 1);
+      expect(hits.first.circular.id, 'c1');
+      expect(hits.first.newDesignations.map((d) => d.id), ['d2']);
+      // সব দেখা থাকলে কিছুই নতুন নয়।
+      expect(
+        CircularCheckService.detectNew(all, profile, {'d1', 'd2', 'd3', 'd4'}),
+        isEmpty,
+      );
+      // লক্ষ্য না থাকলে personalized খালি — নোটিফিকেশন আসবে না।
+      final noTarget = ApplicantProfile(id: 'y');
+      expect(CircularCheckService.detectNew(all, noTarget, {}), isEmpty);
+    },
+  );
+
+  test(
+    'seen designation store round trip and notification toggle default',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = ProfileStore();
+      expect(await store.isSeenInitialized(), false);
+      expect(await store.circularNotificationsEnabled(), true);
+      await store.saveSeenDesignationIds({'d1', 'd2'});
+      await store.setSeenInitialized();
+      expect(await store.loadSeenDesignationIds(), {'d1', 'd2'});
+      expect(await store.isSeenInitialized(), true);
+      await store.setCircularNotificationsEnabled(false);
+      expect(await store.circularNotificationsEnabled(), false);
+    },
+  );
+
+  test('notification id is stable per circular', () {
+    expect(
+      NotificationService.stableId('org-1|Food'),
+      NotificationService.stableId('org-1|Food'),
+    );
+    expect(
+      NotificationService.stableId('org-1|Food'),
+      isNot(NotificationService.stableId('org-2|Food')),
+    );
+  });
+}

@@ -1,0 +1,584 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../app_controller.dart';
+import '../models/models.dart';
+import '../services/autofill_status_service.dart';
+
+const teletalkGreen = Color(0xFF009444);
+
+class ProfileListScreen extends StatelessWidget {
+  final AppController controller;
+  const ProfileListScreen({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('প্রোফাইল'),
+        backgroundColor: teletalkGreen,
+        foregroundColor: Colors.white,
+      ),
+      body: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(
+                  Icons.notifications_active,
+                  color: teletalkGreen,
+                ),
+                title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
+                subtitle: const Text(
+                  'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলার এলে জানিয়ে দেব',
+                ),
+                value: controller.circularNotifications,
+                onChanged: (v) async {
+                  await controller.setCircularNotifications(v);
+                  if (v) {
+                    try {
+                      await Permission.notification.request();
+                    } catch (_) {}
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.auto_fix_high, color: teletalkGreen),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Chrome অটোফিল (ঐচ্ছিক)',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FutureBuilder<AutofillStatus>(
+                      future: AutofillStatusService.load(),
+                      builder: (context, snapshot) {
+                        final status = snapshot.data;
+                        return Text(
+                          status?.isJobHub == true
+                              ? 'Job Hub অটোফিল চালু আছে।'
+                              : 'অ্যাপের ভেতরে আবেদনের জন্য এটা লাগবে না। Chrome-এ Job Hub প্রোফাইল চাইলে শুধু তখন চালু করুন।',
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: AutofillStatusService.openSettings,
+                      child: const Text('সেটিংস খুলুন'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final p in controller.profiles)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: teletalkGreen,
+                    child: Icon(Icons.person, color: Colors.white),
+                  ),
+                  title: Text(p.profileName),
+                  subtitle: Text(
+                    [
+                      if (p.isDefault) 'ডিফল্ট',
+                      if (p.targets.isNotEmpty)
+                        'লক্ষ্য: ${p.targets.join(' • ')}',
+                      if (p.missingTeletalkLabels().isNotEmpty)
+                        '${bnNum(p.missingTeletalkLabels().length)}টি ঘর বাকি',
+                    ].join('\n'),
+                  ),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) async {
+                      if (v == 'default') {
+                        await controller.setDefaultProfile(p.id);
+                      } else if (v == 'delete') {
+                        await controller.deleteProfile(p.id);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (!p.isDefault)
+                        const PopupMenuItem(
+                          value: 'default',
+                          child: Text('ডিফল্ট করুন'),
+                        ),
+                      if (controller.profiles.length > 1)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('মুছে ফেলুন'),
+                        ),
+                    ],
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ProfileEditScreen(controller: controller, profile: p),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: controller.addProfile,
+              icon: const Icon(Icons.add),
+              label: const Text('নতুন প্রোফাইল'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ProfileEditScreen extends StatefulWidget {
+  final AppController controller;
+  final ApplicantProfile profile;
+  const ProfileEditScreen({
+    super.key,
+    required this.controller,
+    required this.profile,
+  });
+
+  @override
+  State<ProfileEditScreen> createState() => _ProfileEditScreenState();
+}
+
+class _ProfileEditScreenState extends State<ProfileEditScreen> {
+  final Map<String, TextEditingController> _text = {};
+  late String _target1;
+  late String _target2;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final f in ApplicantProfile.fields) {
+      if (!ApplicantProfile.options.containsKey(f.key)) {
+        _text[f.key] = TextEditingController(text: widget.profile.get(f.key));
+      }
+    }
+    _target1 = widget.profile.target1;
+    _target2 = widget.profile.target2;
+  }
+
+  @override
+  void dispose() {
+    for (final c in _text.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  DocumentEntry? _docOf(String typePart) {
+    for (final d in widget.controller.documents) {
+      if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
+    }
+    return null;
+  }
+
+  Future<void> _pickDoc(String type) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+    );
+    final path = result?.files.first.path;
+    if (path == null || !mounted) return;
+    await widget.controller.addDocument(DocumentEntry(
+      id: 'doc${DateTime.now().millisecondsSinceEpoch}',
+      type: type,
+      name: result!.files.first.name,
+      path: path,
+    ));
+    if (mounted) setState(() {});
+  }
+
+  Widget _photoSignSection() {
+    final photo = _docOf('ছবি');
+    final sign = _docOf('স্বাক্ষর');
+    return _section('ছবি ও স্বাক্ষর', [
+      Row(
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundImage:
+                photo != null ? FileImage(File(photo.path)) : null,
+            child: photo == null ? const Icon(Icons.person, size: 30) : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(photo == null ? 'ছবি সেভ করা নেই' : 'ছবি সেভ করা আছে'),
+                Text(sign == null ? 'স্বাক্ষর সেভ করা নেই' : 'স্বাক্ষর সেভ করা আছে'),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _pickDoc('ছবি (Photo)'),
+              icon: const Icon(Icons.photo_camera),
+              label: const Text('ছবি সেভ করুন'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _pickDoc('স্বাক্ষর (Signature)'),
+              icon: const Icon(Icons.draw),
+              label: const Text('স্বাক্ষর সেভ করুন'),
+            ),
+          ),
+        ],
+      ),
+      const Text('আবেদন ফর্মে ছবি/স্বাক্ষর চাইলে এখানে সেভ করা ফাইল বেছে দেওয়া যাবে।'),
+    ]);
+  }
+
+  Future<void> _save() async {
+    final p = widget.profile;
+    _text.forEach((k, c) => p.set(k, c.text));
+    p.target1 = _target1;
+    p.target2 = _target2;
+    await widget.controller.saveProfiles();
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('প্রোফাইল সেভ হয়েছে')));
+      Navigator.of(context).pop();
+    }
+  }
+
+  DateTime? _parseDob(String raw) {
+    final value = raw.trim();
+    DateTime? checked(int year, int month, int day) {
+      final date = DateTime(year, month, day);
+      return date.year == year && date.month == month && date.day == day
+          ? date
+          : null;
+    }
+
+    final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(value);
+    if (iso != null) {
+      return checked(
+        int.parse(iso.group(1)!),
+        int.parse(iso.group(2)!),
+        int.parse(iso.group(3)!),
+      );
+    }
+    final local = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$')
+        .firstMatch(value);
+    if (local != null) {
+      return checked(
+        int.parse(local.group(3)!),
+        int.parse(local.group(2)!),
+        int.parse(local.group(1)!),
+      );
+    }
+    return null;
+  }
+
+  String _formatDob(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDob() async {
+    final controller = _text['dob'];
+    final firstDate = DateTime(1950, 1, 1);
+    final lastDate = DateTime.now();
+    var initialDate =
+        _parseDob(controller?.text ?? widget.profile.get('dob')) ??
+        DateTime(2000, 1, 1);
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (picked == null || !mounted) return;
+    final formatted = _formatDob(picked);
+    controller?.text = formatted;
+    setState(() => widget.profile.set('dob', formatted));
+  }
+
+  Widget _dobField(ProfileField f) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: _text[f.key],
+        readOnly: true,
+        onTap: _pickDob,
+        decoration: InputDecoration(
+          labelText: f.label,
+          hintText: f.hint.isEmpty ? null : f.hint,
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.calendar_month),
+            onPressed: _pickDob,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(ProfileField f) {
+    if (f.key == 'dob') return _dobField(f);
+    final p = widget.profile;
+    final opts = ApplicantProfile.options[f.key];
+    if (opts != null) {
+      final current = p.get(f.key);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: DropdownButtonFormField<String>(
+          value: opts.contains(current) ? current : null,
+          decoration: InputDecoration(
+            labelText: f.label,
+            border: const OutlineInputBorder(),
+          ),
+          items: opts
+              .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+              .toList(),
+          onChanged: (v) => setState(() => p.set(f.key, v ?? '')),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: _text[f.key],
+        decoration: InputDecoration(
+          labelText: f.label,
+          hintText: f.hint.isEmpty ? null : f.hint,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  Widget _yesNo(String key, String label) {
+    final p = widget.profile;
+    final current = p.valueForAutofill(key);
+    const numberKeys = {
+      'nidHas': 'nid',
+      'birthRegHas': 'birthReg',
+      'passportHas': 'passportNo',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'Yes', label: Text('Yes')),
+              ButtonSegment(value: 'No', label: Text('No')),
+            ],
+            selected: current.isEmpty ? <String>{} : {current},
+            emptySelectionAllowed: true,
+            onSelectionChanged: (s) => setState(() {
+              final value = s.isEmpty ? '' : s.first;
+              p.set(key, value);
+              final numberKey = numberKeys[key];
+              if (value == 'No' && numberKey != null) {
+                p.set(numberKey, '');
+                _text[numberKey]?.clear();
+              }
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(String title, List<Widget> children) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: teletalkGreen,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  ProfileField _f(String key) =>
+      ApplicantProfile.fields.firstWhere((f) => f.key == key);
+
+  Widget _targetDropdown(
+    String label,
+    String value,
+    ValueChanged<String> onChanged,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<String>(
+        value: value.isEmpty ? null : value,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+        items: ApplicantProfile.targetPosts
+            .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+            .toList(),
+        onChanged: (v) => onChanged(v ?? ''),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(p.profileName),
+        backgroundColor: teletalkGreen,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _photoSignSection(),
+          _section('আপনার লক্ষ্য পদ', [
+            _targetDropdown(
+              'লক্ষ্য পদ ১',
+              _target1,
+              (v) => setState(() => _target1 = v),
+            ),
+            _targetDropdown(
+              'লক্ষ্য পদ ২ (চাইলে)',
+              _target2,
+              (v) => setState(() => _target2 = v),
+            ),
+            const Text(
+              'লক্ষ্য পদ অনুযায়ী “আপনার জন্য” তালিকায় সার্কুলার আসবে।',
+            ),
+          ]),
+          _section('ব্যক্তিগত তথ্য', [
+            _field(_f('nameEn')),
+            _field(_f('nameBn')),
+            _field(_f('fatherEn')),
+            _field(_f('fatherBn')),
+            _field(_f('motherEn')),
+            _field(_f('motherBn')),
+            _field(_f('dob')),
+            _yesNo('nidHas', 'National ID আছে?'),
+            if (p.valueForAutofill('nidHas') == 'Yes') _field(_f('nid')),
+            _yesNo('birthRegHas', 'Birth Registration আছে?'),
+            if (p.valueForAutofill('birthRegHas') == 'Yes')
+              _field(_f('birthReg')),
+            _yesNo('passportHas', 'Passport আছে?'),
+            if (p.valueForAutofill('passportHas') == 'Yes')
+              _field(_f('passportNo')),
+            _field(_f('mobile')),
+            _field(_f('email')),
+            _field(_f('gender')),
+            _field(_f('religion')),
+            _field(_f('nationality')),
+            _field(_f('maritalStatus')),
+            if (p.get('maritalStatus').toLowerCase() == 'married')
+              _field(_f('spouseName')),
+            _field(_f('quota')),
+            _field(_f('departmentalStatus')),
+          ]),
+          _section('বর্তমান ঠিকানা', [
+            _field(_f('presentCareOf')),
+            _field(_f('presentVillage')),
+            _field(_f('presentPostOffice')),
+            _field(_f('presentPostCode')),
+            _field(_f('presentUpazila')),
+            _field(_f('presentDistrict')),
+          ]),
+          _section('স্থায়ী ঠিকানা', [
+            _field(_f('permanentCareOf')),
+            _field(_f('permanentVillage')),
+            _field(_f('permanentPostOffice')),
+            _field(_f('permanentPostCode')),
+            _field(_f('permanentUpazila')),
+            _field(_f('permanentDistrict')),
+          ]),
+          _section('SSC', [
+            _field(_f('sscExam')),
+            _field(_f('sscGroup')),
+            _field(_f('sscRoll')),
+            _field(_f('sscReg')),
+            _field(_f('sscBoard')),
+            _field(_f('sscYear')),
+            _field(_f('sscResultType')),
+            _field(_f('sscGpa')),
+          ]),
+          _section('HSC', [
+            _field(_f('hscExam')),
+            _field(_f('hscGroup')),
+            _field(_f('hscRoll')),
+            _field(_f('hscReg')),
+            _field(_f('hscBoard')),
+            _field(_f('hscYear')),
+            _field(_f('hscResultType')),
+            _field(_f('hscGpa')),
+          ]),
+          _section('স্নাতক (থাকলে)', [
+            _field(_f('gradExam')),
+            _field(_f('gradUniversity')),
+            _field(_f('gradSubject')),
+            _field(_f('gradYear')),
+            _field(_f('gradResultType')),
+            _field(_f('gradResult')),
+            _field(_f('gradDuration')),
+          ]),
+          _section('মাস্টার্স (থাকলে)', [
+            _field(_f('mastersExam')),
+            _field(_f('mastersUniversity')),
+            _field(_f('mastersSubject')),
+            _field(_f('mastersYear')),
+            _field(_f('mastersResultType')),
+            _field(_f('mastersResult')),
+            _field(_f('mastersDuration')),
+          ]),
+          FilledButton(
+            onPressed: _save,
+            style: FilledButton.styleFrom(
+              backgroundColor: teletalkGreen,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+            child: const Text('সেভ করুন'),
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}
