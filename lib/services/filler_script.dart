@@ -1,0 +1,261 @@
+import 'dart:convert';
+import '../models/models.dart';
+
+/// ইন-অ্যাপ ফিলারের JavaScript। প্রোফাইলের মান JSON হিসেবে বসে,
+/// পেজের ভেতরে ধাপে ধাপে ঘর পূরণ হয় (dependent dropdown-সহ)।
+/// অগ্রগতি FillerProgress চ্যানেলে Flutter-এ ফেরত আসে:
+/// {filled, total, done, unresolved:[ঘরের নাম]} — মান কখনো ফেরত আসে না।
+String buildFillerScript(ApplicantProfile profile) {
+  final data = <String, String>{};
+  for (final f in ApplicantProfile.fields) {
+    final v = profile.valueForAutofill(f.key);
+    if (v.isNotEmpty) data[f.key] = v;
+  }
+  for (final k in [...ApplicantProfile.hasKeys, 'gradApplicable', 'mastersApplicable']) {
+    final v = profile.valueForAutofill(k);
+    if (v.isNotEmpty) data[k] = v;
+  }
+  return _script.replaceAll('__DATA__', jsonEncode(data));
+}
+
+const _script = r'''
+(function(){
+  var DATA = __DATA__;
+  function post(o){ try{ FillerProgress.postMessage(JSON.stringify(o)); }catch(e){} }
+  function norm(s){ return (s||'').toString().toLowerCase().replace(/[.`'’‘]/g,'').replace(/[^a-z0-9\u0980-\u09FF]+/g,' ').trim().replace(/\s+/g,' '); }
+  function visible(el){
+    if(!el) return false;
+    if(el.type==='hidden') return false;
+    var r = el.getBoundingClientRect();
+    if(r.width===0 && r.height===0) return false;
+    var st = window.getComputedStyle(el);
+    return st.display!=='none' && st.visibility!=='hidden';
+  }
+  function labelText(el){
+    var parts=[];
+    if(el.id){ var l=document.querySelector('label[for="'+CSS.escape(el.id)+'"]'); if(l) parts.push(l.innerText||l.textContent||''); }
+    var wrap = el.closest('label'); if(wrap) parts.push(wrap.innerText||'');
+    parts.push(el.getAttribute('aria-label')||'');
+    parts.push(el.placeholder||'');
+    parts.push(el.name||''); parts.push(el.id||'');
+    var row = el.closest('tr, .form-group, .row, li, td, div');
+    if(row){ var t=(row.innerText||'').slice(0,200); parts.push(t); }
+    return parts.join(' ');
+  }
+  function sectionOf(el){
+    var s = ((el.name||'')+' '+(el.id||'')).toLowerCase();
+    if(/permanent/.test(s)) return 'permanent';
+    if(/present/.test(s)) return 'present';
+    var node = el;
+    for(var i=0;i<6 && node;i++){
+      var prev = node.previousElementSibling;
+      var hops=0;
+      while(prev && hops<8){
+        var t=(prev.innerText||prev.textContent||'').toLowerCase();
+        if(/permanent|স্থায়ী/.test(t)) return 'permanent';
+        if(/present|বর্তমান/.test(t)) return 'present';
+        if(/masters|মাস্টার্স/.test(t)) return 'masters';
+        if(/graduation|স্নাতক/.test(t)) return 'grad';
+        if(/h\.?s\.?c|hsc/.test(t)) return 'hsc';
+        if(/s\.?s\.?c|ssc/.test(t)) return 'ssc';
+        prev = prev.previousElementSibling; hops++;
+      }
+      node = node.parentElement;
+    }
+    return '';
+  }
+  function levelOf(el){
+    var s=((el.name||'')+' '+(el.id||'')+' '+labelText(el)).toLowerCase();
+    if(/masters|মাস্টার্স/.test(s)) return 'masters';
+    if(/graduation|স্নাতক|honors|bachelor/.test(s)) return 'grad';
+    if(/hsc|h\.s\.c/.test(s)) return 'hsc';
+    if(/ssc|s\.s\.c/.test(s)) return 'ssc';
+    var sec = sectionOf(el);
+    return (sec==='ssc'||sec==='hsc'||sec==='grad'||sec==='masters') ? sec : '';
+  }
+  function fire(el){
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function setText(el, val){
+    var proto = el.tagName==='TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    var desc = Object.getOwnPropertyDescriptor(proto,'value');
+    if(desc && desc.set) desc.set.call(el, val); else el.value = val;
+    fire(el);
+  }
+  function pickOption(sel, val){
+    var want = norm(val);
+    for(var i=0;i<sel.options.length;i++){
+      var o = sel.options[i];
+      if(norm(o.text)===want || norm(o.value)===want){ sel.selectedIndex=i; fire(sel); return true; }
+    }
+    for(var j=0;j<sel.options.length;j++){
+      var o2 = sel.options[j];
+      if(norm(o2.text).indexOf(want)>=0 && want.length>2){ sel.selectedIndex=j; fire(sel); return true; }
+    }
+    return false;
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  async function waitOption(sel, val, ms){
+    var end = Date.now()+ms;
+    while(Date.now()<end){
+      if(pickOption(sel,val)) return true;
+      await sleep(250);
+    }
+    return pickOption(sel,val);
+  }
+  function fields(){
+    return Array.prototype.slice.call(document.querySelectorAll('input,select,textarea')).filter(function(el){
+      if(!visible(el)) return false;
+      var t=(el.type||'').toLowerCase();
+      if(t==='file'||t==='submit'||t==='button'||t==='image'||t==='reset') return false;
+      if(/captcha/i.test((el.name||'')+(el.id||'')+labelText(el))) return false;
+      return true;
+    });
+  }
+  function findField(def){
+    var best=null, bestScore=0;
+    fields().forEach(function(el){
+      var txt = norm(labelText(el));
+      var score=0;
+      def.kw.forEach(function(k){ if(txt.indexOf(norm(k))>=0) score+=k.length; });
+      if(score===0) return;
+      if(def.section){
+        var sec = sectionOf(el);
+        if(def.section==='present'||def.section==='permanent'){
+          if(sec && sec!==def.section) return;
+          if(!sec && !new RegExp(def.section).test(((el.name||'')+(el.id||'')).toLowerCase())) score-=5;
+        } else {
+          var lv = levelOf(el);
+          if(lv && lv!==def.section) return;
+        }
+      }
+      if(score>bestScore){ bestScore=score; best=el; }
+    });
+    return best;
+  }
+  async function waitField(def, ms){
+    var end=Date.now()+ms;
+    while(Date.now()<end){
+      var el=findField(def);
+      if(el) return el;
+      await sleep(300);
+    }
+    return findField(def);
+  }
+  function dobFor(el, val){
+    if((el.type||'').toLowerCase()==='date'){
+      var m = val.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if(m) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+      return val;
+    }
+    return val;
+  }
+  async function fillOne(def){
+    var val = DATA[def.key];
+    if(!val) return true;
+    var el = await waitField(def, def.wait||1500);
+    if(!el) return false;
+    var tag = el.tagName.toLowerCase();
+    var type = (el.type||'').toLowerCase();
+    if(tag==='select'){
+      return await waitOption(el, val, def.wait||5000);
+    }
+    if(type==='radio'||type==='checkbox'){
+      var name = el.name;
+      var group = name ? document.querySelectorAll('input[name="'+CSS.escape(name)+'"]') : [el];
+      var want = norm(val);
+      for(var i=0;i<group.length;i++){
+        var r=group[i];
+        var lab = norm(labelText(r)+' '+(r.value||''));
+        if(lab.indexOf(want)>=0 || norm(r.value)===want){ r.checked=true; fire(r); r.click && r.click(); return true; }
+      }
+      return false;
+    }
+    if(def.key==='dob') val = dobFor(el,val);
+    setText(el,val);
+    return norm(el.value)===norm(val) || (el.value||'').length>0;
+  }
+  var DEFS = [
+    {key:'nameEn', bn:'নাম (ইংরেজি)', kw:["applicant name","applicant's name","name english","full name"]},
+    {key:'nameBn', bn:'নাম (বাংলা)', kw:['name bangla','নাম (বাংলা)','bangla name']},
+    {key:'fatherEn', bn:'পিতার নাম (ইংরেজি)', kw:["father's name","father name"]},
+    {key:'fatherBn', bn:'পিতার নাম (বাংলা)', kw:['father bangla','পিতার নাম (বাংলা)']},
+    {key:'motherEn', bn:'মাতার নাম (ইংরেজি)', kw:["mother's name","mother name"]},
+    {key:'motherBn', bn:'মাতার নাম (বাংলা)', kw:['mother bangla','মাতার নাম (বাংলা)']},
+    {key:'dob', bn:'জন্মতারিখ', kw:['date of birth','birth date','dob','জন্মতারিখ']},
+    {key:'gender', bn:'লিঙ্গ', kw:['gender','sex','লিঙ্গ']},
+    {key:'religion', bn:'ধর্ম', kw:['religion','ধর্ম']},
+    {key:'nationality', bn:'জাতীয়তা', kw:['nationality','জাতীয়তা']},
+    {key:'maritalStatus', bn:'বৈবাহিক অবস্থা', kw:['marital status','marital']},
+    {key:'spouseName', bn:'স্বামী/স্ত্রীর নাম', kw:['spouse'], wait:3000},
+    {key:'mobile', bn:'মোবাইল নম্বর', kw:['mobile','phone number','contact number']},
+    {key:'email', bn:'ইমেইল', kw:['email','e-mail']},
+    {key:'nidHas', bn:'National ID (Yes/No)', kw:['national id','nid']},
+    {key:'nid', bn:'NID নম্বর', kw:['nid number','national id number','nid no'], wait:3000},
+    {key:'birthRegHas', bn:'Birth Registration (Yes/No)', kw:['birth registration']},
+    {key:'birthReg', bn:'জন্মনিবন্ধন নম্বর', kw:['birth registration number','birth reg'], wait:3000},
+    {key:'passportHas', bn:'Passport (Yes/No)', kw:['passport']},
+    {key:'passportNo', bn:'পাসপোর্ট নম্বর', kw:['passport number','passport no'], wait:3000},
+    {key:'quota', bn:'কোটা', kw:['quota','কোটা']},
+    {key:'departmentalStatus', bn:'বিভাগীয় অবস্থা', kw:['departmental','govt employee']},
+    {key:'presentCareOf', bn:'বর্তমান ঠিকানা — Care of', kw:['care of'], section:'present'},
+    {key:'presentVillage', bn:'বর্তমান ঠিকানা — গ্রাম/রোড/বাসা', kw:['village','road','house','গ্রাম'], section:'present'},
+    {key:'presentPostOffice', bn:'বর্তমান ঠিকানা — ডাকঘর', kw:['post office'], section:'present'},
+    {key:'presentPostCode', bn:'বর্তমান ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'present'},
+    {key:'presentDistrict', bn:'বর্তমান ঠিকানা — জেলা', kw:['district','জেলা'], section:'present'},
+    {key:'presentUpazila', bn:'বর্তমান ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'present', wait:6000},
+    {key:'permanentCareOf', bn:'স্থায়ী ঠিকানা — Care of', kw:['care of'], section:'permanent'},
+    {key:'permanentVillage', bn:'স্থায়ী ঠিকানা — গ্রাম/রোড/বাসা', kw:['village','road','house','গ্রাম'], section:'permanent'},
+    {key:'permanentPostOffice', bn:'স্থায়ী ঠিকানা — ডাকঘর', kw:['post office'], section:'permanent'},
+    {key:'permanentPostCode', bn:'স্থায়ী ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'permanent'},
+    {key:'permanentDistrict', bn:'স্থায়ী ঠিকানা — জেলা', kw:['district','জেলা'], section:'permanent'},
+    {key:'permanentUpazila', bn:'স্থায়ী ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'permanent', wait:6000},
+    {key:'sscExam', bn:'SSC পরীক্ষার নাম', kw:['examination'], section:'ssc'},
+    {key:'sscGroup', bn:'SSC গ্রুপ', kw:['group','subject'], section:'ssc', wait:6000},
+    {key:'sscRoll', bn:'SSC রোল', kw:['roll'], section:'ssc'},
+    {key:'sscReg', bn:'SSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'ssc'},
+    {key:'sscBoard', bn:'SSC বোর্ড', kw:['board'], section:'ssc'},
+    {key:'sscYear', bn:'SSC পাসের সাল', kw:['passing year','year'], section:'ssc'},
+    {key:'sscResultType', bn:'SSC ফলাফলের ধরন', kw:['result'], section:'ssc'},
+    {key:'sscGpa', bn:'SSC GPA', kw:['gpa','cgpa','result'], section:'ssc', wait:3000},
+    {key:'hscExam', bn:'HSC পরীক্ষার নাম', kw:['examination'], section:'hsc'},
+    {key:'hscGroup', bn:'HSC গ্রুপ', kw:['group','subject'], section:'hsc', wait:6000},
+    {key:'hscRoll', bn:'HSC রোল', kw:['roll'], section:'hsc'},
+    {key:'hscReg', bn:'HSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'hsc'},
+    {key:'hscBoard', bn:'HSC বোর্ড', kw:['board'], section:'hsc'},
+    {key:'hscYear', bn:'HSC পাসের সাল', kw:['passing year','year'], section:'hsc'},
+    {key:'hscResultType', bn:'HSC ফলাফলের ধরন', kw:['result'], section:'hsc'},
+    {key:'hscGpa', bn:'HSC GPA', kw:['gpa','cgpa','result'], section:'hsc', wait:3000},
+    {key:'gradApplicable', bn:'Graduation — If Applicable', kw:['graduation','if applicable'], section:'grad'},
+    {key:'gradExam', bn:'স্নাতক পরীক্ষার নাম', kw:['examination'], section:'grad', wait:3000},
+    {key:'gradUniversity', bn:'স্নাতক বিশ্ববিদ্যালয়', kw:['university','institute'], section:'grad'},
+    {key:'gradSubject', bn:'স্নাতক বিষয়', kw:['subject'], section:'grad', wait:6000},
+    {key:'gradYear', bn:'স্নাতক পাসের সাল', kw:['passing year','year'], section:'grad'},
+    {key:'gradResultType', bn:'স্নাতক ফলাফলের ধরন', kw:['result'], section:'grad'},
+    {key:'gradResult', bn:'স্নাতক ফলাফল', kw:['cgpa','result'], section:'grad', wait:3000},
+    {key:'gradDuration', bn:'স্নাতক কোর্সের মেয়াদ', kw:['duration','course duration'], section:'grad'},
+    {key:'mastersApplicable', bn:'Masters — If Applicable', kw:['masters','if applicable'], section:'masters'},
+    {key:'mastersExam', bn:'মাস্টার্স পরীক্ষার নাম', kw:['examination'], section:'masters', wait:3000},
+    {key:'mastersUniversity', bn:'মাস্টার্স বিশ্ববিদ্যালয়', kw:['university','institute'], section:'masters'},
+    {key:'mastersSubject', bn:'মাস্টার্স বিষয়', kw:['subject'], section:'masters', wait:6000},
+    {key:'mastersYear', bn:'মাস্টার্স পাসের সাল', kw:['passing year','year'], section:'masters'},
+    {key:'mastersResultType', bn:'মাস্টার্স ফলাফলের ধরন', kw:['result'], section:'masters'},
+    {key:'mastersResult', bn:'মাস্টার্স ফলাফল', kw:['cgpa','result'], section:'masters', wait:3000},
+    {key:'mastersDuration', bn:'মাস্টার্স কোর্সের মেয়াদ', kw:['duration','course duration'], section:'masters'}
+  ];
+  (async function(){
+    var todo = DEFS.filter(function(d){ return !!DATA[d.key]; });
+    var total = todo.length, filled=0, unresolved=[];
+    post({filled:0,total:total,done:false,unresolved:[]});
+    for(var i=0;i<todo.length;i++){
+      var ok=false;
+      try{ ok = await fillOne(todo[i]); }catch(e){ ok=false; }
+      if(ok) filled++; else unresolved.push(todo[i].bn);
+      post({filled:filled,total:total,done:false,unresolved:unresolved});
+      await sleep(120);
+    }
+    post({filled:filled,total:total,done:true,unresolved:unresolved});
+  })();
+})();
+''';

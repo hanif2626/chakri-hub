@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_controller.dart';
 import '../models/models.dart';
+import 'apply_filler_screen.dart';
 
 /// সার্কুলারের পদগুলোর তালিকা। পদে Apply চাপলে আবেদনের ধাপ খোলে।
 class DesignationScreen extends StatelessWidget {
@@ -78,7 +79,7 @@ class DesignationScreen extends StatelessWidget {
   }
 }
 
-/// আবেদনের ধাপ: প্রোফাইলের বাকি ঘর দেখিয়ে Chrome-এ ফর্ম খোলে।
+/// আবেদনের ধাপ: প্রোফাইলের বাকি ঘর দেখিয়ে ইন-অ্যাপ ফিলারে ফর্ম খোলে।
 class ApplyGuideScreen extends StatelessWidget {
   final AppController controller;
   final Circular circular;
@@ -90,11 +91,25 @@ class ApplyGuideScreen extends StatelessWidget {
     required this.designation,
   });
 
+  String get _formUrl => designation.applyUrl.isNotEmpty
+      ? designation.applyUrl
+      : designation.detailsUrl;
+
+  void _openFiller(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ApplyFillerScreen(
+          controller: controller,
+          circular: circular,
+          designation: designation,
+          url: _formUrl,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openForm() async {
-    final url = designation.applyUrl.isNotEmpty
-        ? designation.applyUrl
-        : designation.detailsUrl;
-    final uri = Uri.tryParse(url);
+    final uri = Uri.tryParse(_formUrl);
     if (uri != null) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -149,18 +164,24 @@ class ApplyGuideScreen extends StatelessWidget {
                   ?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
-              '১. নিচের বোতামে চাপ দিলে আবেদনের ফর্ম Chrome-এ খুলবে।\n'
-              '২. ফর্মের ঘরে ট্যাপ করলে “চাকুরি Hub” অটোফিল সাজেশন আসবে — তাতে চাপ দিন।\n'
-              '৩. প্রথম ধাপে তথ্য বসার পর District/Examination বাছুন, তারপর আবার ঘরে ট্যাপ করে দ্বিতীয় ধাপের সাজেশনে চাপ দিন।\n'
-              '৪. Upazila ও Group নিজে বেছে নিন।\n'
+              '১. নিচের বোতামে চাপ দিলে আবেদনের ফর্ম অ্যাপের ভেতরেই খুলবে।\n'
+              '২. “প্রোফাইল দিয়ে পূরণ করুন” চাপলে ঘরগুলো একে একে ভরবে — Upazila ও Group-সহ।\n'
+              '৩. বাকি ঘর থাকলে তালিকা দেখাবে, সেগুলো হাতে পূরণ করুন।\n'
+              '৪. ছবি ও স্বাক্ষর নিজে বেছে দিন।\n'
               '৫. সব মিলিয়ে দেখে Submit করুন, তারপর এখানে এসে “আবেদন করা হয়েছে” টিক দিন।'),
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: _openForm,
-            icon: const Icon(Icons.open_in_browser),
-            label: const Text('ফর্ম খুলুন'),
+            onPressed: () => _openFiller(context),
+            icon: const Icon(Icons.auto_fix_high),
+            label: const Text('ফর্ম খুলে পূরণ করুন'),
             style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16)),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _openForm,
+            icon: const Icon(Icons.open_in_browser),
+            label: const Text('Chrome-এ খুলুন'),
           ),
           const SizedBox(height: 12),
           ListenableBuilder(
