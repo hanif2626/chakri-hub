@@ -5,7 +5,12 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 /// অ্যাপের বর্তমান সংস্করণ (pubspec-এর version-এর সাথে মিলিয়ে রাখুন)।
-const appVersion = '1.0.0';
+const appVersion = '1.2.0';
+
+/// এই build-এর release নম্বর (GitHub release tag v27 = 27)।
+/// প্রতিটি নতুন build-এ এই নম্বর ও pubspec-এর +নম্বর একসাথে বাড়াতে হবে,
+/// নাহলে আপডেট পেজ বারবার আসবে।
+const appRelease = 28;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =
@@ -46,7 +51,8 @@ class UpdateService {
       if (res.statusCode != 200) return null;
       final m = Map<String, dynamic>.from(jsonDecode(res.body) as Map);
       final tag = (m['tag_name'] ?? '').toString().replaceFirst('v', '');
-      if (tag.isEmpty || !isNewer(tag, appVersion)) return null;
+      final tagNum = int.tryParse(tag);
+      if (tagNum == null || tagNum <= appRelease) return null;
       final assets = (m['assets'] as List?) ?? const [];
       for (final a in assets) {
         final asset = Map<String, dynamic>.from(a as Map);

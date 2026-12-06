@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +8,7 @@ import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/teletalk_service.dart';
 import 'designation_screen.dart';
+import 'pdf_screen.dart';
 
 /// AdMob banner (এখন Google-এর টেস্ট বিজ্ঞাপন; আসল ID পরে বসবে)।
 class AdBanner extends StatefulWidget {
@@ -112,22 +112,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
-  Future<void> _pickDoc(String type) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-    );
-    final path = result?.files.first.path;
-    if (path == null || !mounted) return;
-    await widget.controller.addDocument(DocumentEntry(
-      id: 'doc${DateTime.now().millisecondsSinceEpoch}',
-      type: type,
-      name: result!.files.first.name,
-      path: path,
-    ));
-    if (mounted) setState(() {});
-  }
-
   Future<void> _openPdf(Circular circular) async {
     final c = widget.controller;
     String? url;
@@ -139,6 +123,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ? circular.designations.first.detailsUrl
         : null;
     if (!mounted || url == null) return;
+    if (url.toLowerCase().contains('.pdf')) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PdfScreen(title: circular.org, url: url!),
+        ),
+      );
+      return;
+    }
     final uri = Uri.tryParse(url);
     if (uri != null) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -229,30 +221,49 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = widget.controller;
     final profile = c.defaultProfile;
     final visible = _visible();
+    final personalizedCount =
+        TeletalkService.personalized(c.circulars, c.defaultProfile).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Job Hub')),
-      body: Column(
+      body: SafeArea(
+        child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
+                InkWell(
+                  onTap: widget.onOpenProfile,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF1565C0), Color(0xFF42A5F5)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x331565C0),
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(16),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         CircleAvatar(
-                          radius: 28,
-                          backgroundColor: const Color(0xFF2E7D32),
+                          radius: 30,
+                          backgroundColor: Colors.white24,
                           backgroundImage: _docOf('ছবি') != null
                               ? FileImage(File(_docOf('ছবি')!.path))
                               : null,
                           child: _docOf('ছবি') == null
                               ? const Icon(Icons.person,
-                                  color: Colors.white, size: 30)
+                                  color: Colors.white, size: 32)
                               : null,
                         ),
                         const SizedBox(width: 12),
@@ -267,36 +278,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
                               ),
                               if (profile.targets.isNotEmpty)
                                 Text(
                                   'লক্ষ্য: ${profile.targets.join(' • ')}',
-                                  style: Theme.of(context).textTheme.bodySmall,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: Colors.white70),
                                 ),
-                              Row(
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: () => _pickDoc('ছবি (Photo)'),
-                                    icon: const Icon(Icons.photo_camera,
-                                        size: 16),
-                                    label: const Text('ছবি'),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: () =>
-                                        _pickDoc('স্বাক্ষর (Signature)'),
-                                    icon: const Icon(Icons.draw, size: 16),
-                                    label: const Text('স্বাক্ষর'),
-                                  ),
-                                ],
-                              ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.edit),
-                          onPressed: widget.onOpenProfile,
-                          tooltip: 'প্রোফাইল',
+                          icon: Badge(
+                            isLabelVisible: personalizedCount > 0,
+                            label: Text(bnNum(personalizedCount)),
+                            child: const Icon(Icons.notifications,
+                                color: Colors.white),
+                          ),
+                          onPressed: () => setState(() => _tab = 0),
+                          tooltip: 'আপনার জন্য সার্কুলার',
                         ),
                       ],
                     ),
@@ -371,6 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: AdBanner(),
           ),
         ],
+        ),
       ),
     );
   }

@@ -267,16 +267,53 @@ const _script = r'''
     {key:'mastersResult', inputOnly:true, bn:'মাস্টার্স ফলাফল', kw:['cgpa','result'], section:'masters', wait:3000},
     {key:'mastersDuration', selectOnly:true, bn:'মাস্টার্স কোর্সের মেয়াদ', kw:['duration','course duration'], section:'masters'}
   ];
+  function sameAddress(){
+    var pairs=[['presentCareOf','permanentCareOf'],['presentVillage','permanentVillage'],['presentDistrict','permanentDistrict'],['presentUpazila','permanentUpazila'],['presentPostOffice','permanentPostOffice'],['presentPostCode','permanentPostCode']];
+    for(var i=0;i<pairs.length;i++){
+      if(norm(DATA[pairs[i][0]]||'')!==norm(DATA[pairs[i][1]]||'')) return false;
+    }
+    return !!DATA['permanentDistrict'];
+  }
+  function trySameAs(){
+    var boxes=document.querySelectorAll('input[type=checkbox]');
+    for(var i=0;i<boxes.length;i++){
+      if(/same as present/.test(norm(labelText(boxes[i])))){
+        if(!boxes[i].checked){ boxes[i].click(); fire(boxes[i]); }
+        refreshFields();
+        return true;
+      }
+    }
+    return false;
+  }
   (async function(){
     var todo = DEFS.filter(function(d){ return !!DATA[d.key]; });
-    var total = todo.length, filled=0, unresolved=[];
+    var total = todo.length, filled=0, unresolved=[], failed=[];
     post({filled:0,total:total,done:false,unresolved:[]});
+    var sameDone=false;
     for(var i=0;i<todo.length;i++){
+      var def=todo[i];
+      if(!sameDone && def.key.indexOf('permanent')===0 && sameAddress()){
+        sameDone = trySameAs();
+        if(sameDone) await sleep(300);
+      }
       var ok=false;
-      try{ ok = await fillOne(todo[i]); }catch(e){ ok=false; }
-      if(ok) filled++; else unresolved.push(todo[i].bn);
+      try{ ok = await fillOne(def); }catch(e){ ok=false; }
+      if(ok) filled++; else failed.push(def);
       post({filled:filled,total:total,done:false,unresolved:unresolved});
       await sleep(15);
+    }
+    if(failed.length){
+      refreshFields();
+      var still=[];
+      for(var j=0;j<failed.length;j++){
+        var d2=failed[j];
+        var ok2=false;
+        try{ ok2 = await fillOne(d2); }catch(e){ ok2=false; }
+        if(ok2) filled++; else still.push(d2.bn);
+        post({filled:filled,total:total,done:false,unresolved:still});
+        await sleep(15);
+      }
+      unresolved=still;
     }
     post({filled:filled,total:total,done:true,unresolved:unresolved});
   })();

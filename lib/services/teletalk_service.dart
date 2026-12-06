@@ -154,6 +154,8 @@ class TeletalkService {
       final p = path.replaceFirst(RegExp(r'^/+'), '');
       final noPublic = p.replaceFirst(RegExp(r'^public/'), '');
       final candidates = <String>[
+        '$_site/media/$p',
+        '$_site/media/$noPublic',
         '$_site/$noPublic',
         '$_site/$p',
         '$_site/storage/$noPublic',
@@ -175,7 +177,7 @@ class TeletalkService {
           }
         } catch (_) {}
       }
-      return '$_site/$noPublic';
+      return '$_site/media/$p';
     } catch (_) {
       return null;
     }

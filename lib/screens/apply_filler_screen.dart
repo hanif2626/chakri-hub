@@ -33,6 +33,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   int _loadProgress = 0;
   bool _filling = false;
   bool _done = false;
+  bool _formReady = false;
   int _filled = 0;
   int _total = 0;
   List<String> _unresolved = [];
@@ -55,13 +56,26 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             if (mounted) setState(() => _loadProgress = p);
           },
           onPageStarted: (u) {
-            if (mounted) setState(() => _urlText = u);
+            if (mounted) {
+              setState(() {
+                _urlText = u;
+                _formReady = false;
+              });
+            }
           },
-          onPageFinished: (u) {
+          onPageFinished: (u) async {
             if (mounted) setState(() => _urlText = u);
             _web.runJavaScript(
-              "(function(){var w=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0,980);var s=(window.screen&&window.screen.width?window.screen.width:window.innerWidth)/w;if(s>0&&s<1){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+w+', initial-scale='+s+', maximum-scale=3, user-scalable=yes';}})();",
+              "(function(){var iw=window.innerWidth;var sw=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0);if(sw>iw){var s=iw/sw;var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+sw+', initial-scale='+s+', maximum-scale=3, user-scalable=yes';}else{var cw=0;var kids=document.body?document.body.children:[];for(var i=0;i<kids.length;i++){var r=kids[i].getBoundingClientRect();if(r.width>cw)cw=r.width;}if(cw>0&&cw<iw*0.92){document.body.style.zoom=Math.min(1.5,iw/cw);}}})();",
             );
+            try {
+              final r = await _web.runJavaScriptReturningResult(
+                "(function(){var n=document.querySelectorAll('input,select,textarea').length;var t=(document.body?document.body.innerText:'').toLowerCase();return n>=10 && (t.indexOf('applicant')>=0 || t.indexOf('application form')>=0);})()",
+              );
+              if (mounted) {
+                setState(() => _formReady = r.toString() == 'true');
+              }
+            } catch (_) {}
           },
           onNavigationRequest: (req) {
             final scheme = Uri.tryParse(req.url)?.scheme ?? '';
@@ -285,20 +299,27 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    FilledButton.icon(
-                      onPressed: _filling ? null : _fill,
-                      icon: Icon(_filling
-                          ? Icons.hourglass_top
-                          : Icons.auto_fix_high),
-                      label: Text(_filling
-                          ? 'পূরণ হচ্ছে…'
-                          : _done
-                              ? 'আবার পূরণ করুন'
-                              : 'প্রোফাইল দিয়ে পূরণ করুন'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(50),
+                    if (_formReady)
+                      FilledButton.icon(
+                        onPressed: _filling ? null : _fill,
+                        icon: Icon(_filling
+                            ? Icons.hourglass_top
+                            : Icons.auto_fix_high),
+                        label: Text(_filling
+                            ? 'পূরণ হচ্ছে…'
+                            : _done
+                                ? 'আবার পূরণ করুন'
+                                : 'প্রোফাইল দিয়ে পূরণ করুন'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                      )
+                    else
+                      Text(
+                        'পদ বেছে আবেদন ফর্মে গেলে পূরণের বোতাম আসবে।',
+                        style: theme.textTheme.bodyMedium,
+                        textAlign: TextAlign.center,
                       ),
-                    ),
                     const SizedBox(height: 6),
                     Text(
                       'সব মিলিয়ে দেখে Submit আপনি নিজেই চাপবেন। ছবি/স্বাক্ষর নিজে বাছুন।',

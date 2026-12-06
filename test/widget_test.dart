@@ -16,7 +16,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 30));
     }
-    expect(find.text('Job Hub'), findsWidgets);
+    expect(find.text('আপনার জন্য'), findsWidgets);
   });
 
   test('profile json round trip keeps values and targets', () {

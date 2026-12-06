@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -181,6 +184,76 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  DocumentEntry? _docOf(String typePart) {
+    for (final d in widget.controller.documents) {
+      if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
+    }
+    return null;
+  }
+
+  Future<void> _pickDoc(String type) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+    );
+    final path = result?.files.first.path;
+    if (path == null || !mounted) return;
+    await widget.controller.addDocument(DocumentEntry(
+      id: 'doc${DateTime.now().millisecondsSinceEpoch}',
+      type: type,
+      name: result!.files.first.name,
+      path: path,
+    ));
+    if (mounted) setState(() {});
+  }
+
+  Widget _photoSignSection() {
+    final photo = _docOf('ছবি');
+    final sign = _docOf('স্বাক্ষর');
+    return _section('ছবি ও স্বাক্ষর', [
+      Row(
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundImage:
+                photo != null ? FileImage(File(photo.path)) : null,
+            child: photo == null ? const Icon(Icons.person, size: 30) : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(photo == null ? 'ছবি সেভ করা নেই' : 'ছবি সেভ করা আছে'),
+                Text(sign == null ? 'স্বাক্ষর সেভ করা নেই' : 'স্বাক্ষর সেভ করা আছে'),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _pickDoc('ছবি (Photo)'),
+              icon: const Icon(Icons.photo_camera),
+              label: const Text('ছবি সেভ করুন'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _pickDoc('স্বাক্ষর (Signature)'),
+              icon: const Icon(Icons.draw),
+              label: const Text('স্বাক্ষর সেভ করুন'),
+            ),
+          ),
+        ],
+      ),
+      const Text('আবেদন ফর্মে ছবি/স্বাক্ষর চাইলে এখানে সেভ করা ফাইল বেছে দেওয়া যাবে।'),
+    ]);
   }
 
   Future<void> _save() async {
@@ -398,6 +471,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          _photoSignSection(),
           _section('আপনার লক্ষ্য পদ', [
             _targetDropdown(
               'লক্ষ্য পদ ১',

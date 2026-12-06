@@ -40,6 +40,15 @@ class JobHubApp extends StatelessWidget {
       scaffoldBackgroundColor: const Color(0xFFF6FBF7),
       useMaterial3: true,
     );
+    final darkScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF009444),
+      brightness: Brightness.dark,
+    );
+    final darkBase = ThemeData(
+      colorScheme: darkScheme,
+      scaffoldBackgroundColor: darkScheme.surface,
+      useMaterial3: true,
+    );
     return MaterialApp(
       title: 'Job Hub',
       navigatorKey: navigatorKey,
@@ -47,6 +56,10 @@ class JobHubApp extends StatelessWidget {
       theme: base.copyWith(
         textTheme: GoogleFonts.notoSerifBengaliTextTheme(base.textTheme),
       ),
+      darkTheme: darkBase.copyWith(
+        textTheme: GoogleFonts.notoSerifBengaliTextTheme(darkBase.textTheme),
+      ),
+      themeMode: ThemeMode.system,
       home: const RootScreen(),
     );
   }
@@ -164,30 +177,44 @@ class _RootScreenState extends State<RootScreen> {
       TrackerScreen(controller: _controller),
     ];
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final navColors = dark
+        ? const [
+            Color(0xFF81C784),
+            Color(0xFF64B5F6),
+            Color(0xFFFFB74D),
+            Color(0xFFCE93D8),
+          ]
+        : const [
+            Color(0xFF2E7D32),
+            Color(0xFF1565C0),
+            Color(0xFFEF6C00),
+            Color(0xFF6A1B9A),
+          ];
     return Scaffold(
       body: pages[_index],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined, color: Color(0xFF2E7D32)),
-            selectedIcon: Icon(Icons.home, color: Color(0xFF2E7D32)),
+            icon: Icon(Icons.home_outlined, color: navColors[0]),
+            selectedIcon: Icon(Icons.home, color: navColors[0]),
             label: 'হোম',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline, color: Color(0xFF1565C0)),
-            selectedIcon: Icon(Icons.person, color: Color(0xFF1565C0)),
+            icon: Icon(Icons.person_outline, color: navColors[1]),
+            selectedIcon: Icon(Icons.person, color: navColors[1]),
             label: 'প্রোফাইল',
           ),
           NavigationDestination(
-            icon: Icon(Icons.folder_outlined, color: Color(0xFFEF6C00)),
-            selectedIcon: Icon(Icons.folder, color: Color(0xFFEF6C00)),
+            icon: Icon(Icons.folder_outlined, color: navColors[2]),
+            selectedIcon: Icon(Icons.folder, color: navColors[2]),
             label: 'ডকুমেন্ট',
           ),
           NavigationDestination(
-            icon: Icon(Icons.track_changes_outlined, color: Color(0xFF6A1B9A)),
-            selectedIcon: Icon(Icons.track_changes, color: Color(0xFF6A1B9A)),
+            icon: Icon(Icons.track_changes_outlined, color: navColors[3]),
+            selectedIcon: Icon(Icons.track_changes, color: navColors[3]),
             label: 'ট্র্যাকার',
           ),
         ],
