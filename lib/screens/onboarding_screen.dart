@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+import '../services/autofill_status_service.dart';
 
 /// প্রথমবার অ্যাপ খুললে সহজ ধাপে দরকারি permission নেওয়া হয়।
 /// প্রতিটি ধাপ এড়িয়ে যাওয়া যায়, তবে চালু করলে সুবিধা বেশি।
@@ -14,13 +15,6 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
-  static const _settingsChannel = MethodChannel('jobhub/settings');
-
-  Future<void> _openAutofillSettings() async {
-    try {
-      await _settingsChannel.invokeMethod('openAutofillSettings');
-    } catch (_) {}
-  }
 
   Future<void> _requestNotifications() async {
     try {
@@ -40,6 +34,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required String body,
     required String buttonLabel,
     required VoidCallback onButton,
+    String? secondaryButtonLabel,
+    VoidCallback? onSecondaryButton,
   }) {
     final theme = Theme.of(context);
     return Column(
@@ -47,19 +43,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         Icon(icon, size: 72, color: theme.colorScheme.primary),
         const SizedBox(height: 20),
-        Text(title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 12),
-        Text(body, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+        Text(
+          body,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge,
+        ),
         const SizedBox(height: 28),
         FilledButton(
           onPressed: onButton,
           style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16)),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
           child: Text(buttonLabel),
         ),
+        if (secondaryButtonLabel != null && onSecondaryButton != null) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onSecondaryButton,
+            child: Text(secondaryButtonLabel),
+          ),
+        ],
       ],
     );
   }
@@ -69,26 +80,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final steps = <Widget>[
       _stepCard(
         icon: Icons.auto_fix_high,
-        title: 'অটোফিল চালু করুন',
-        body:
-            'অটোফিল চালু থাকলে চাকরির ফর্মে আপনার প্রোফাইলের তথ্য এক ট্যাপেই বসে যাবে। '
-            'পরের পেজে “চাকুরি Hub” বেছে নিন।',
-        buttonLabel: 'অটোফিল চালু করতে যাই',
-        onButton: _openAutofillSettings,
+        title: 'অটোফিল সার্ভিস বদলাতে হবে না',
+        body: 'Google, My Manager বা অন্য পাসওয়ার্ড ম্যানেজার যেটা আছে সেটাই থাকবে। Job Hub আবেদনের ফর্ম অ্যাপের ভেতরেই পূরণ করবে, তাই ডিফল্ট অটোফিল বদলানোর দরকার নেই।',
+        buttonLabel: 'বুঝেছি',
+        onButton: () => setState(() => _step++),
+        secondaryButtonLabel: 'Chrome-এর জন্য ঐচ্ছিক অটোফিল',
+        onSecondaryButton: AutofillStatusService.openSettings,
       ),
       _stepCard(
         icon: Icons.notifications_active,
         title: 'নোটিফিকেশন চালু করুন',
-        body:
-            'নতুন সার্কুলার এলে আর আবেদনের শেষ তারিখ কাছে এলে আমরা জানিয়ে দেব।',
+        body: 'নতুন সার্কুলার এলে আর আবেদনের শেষ তারিখ কাছে এলে আমরা জানিয়ে দেব।',
         buttonLabel: 'নোটিফিকেশন চালু করুন',
         onButton: _requestNotifications,
       ),
       _stepCard(
         icon: Icons.folder_open,
         title: 'ডকুমেন্ট রাখার অনুমতি',
-        body:
-            'ছবি, স্বাক্ষর আর সার্টিফিকেট অ্যাপে রাখতে গ্যালারি/ফাইলের অনুমতি লাগবে।',
+        body: 'ছবি, স্বাক্ষর আর সার্টিফিকেট অ্যাপে রাখতে গ্যালারি/ফাইলের অনুমতি লাগবে।',
         buttonLabel: 'অনুমতি দিন',
         onButton: _requestPhotos,
       ),
@@ -112,8 +121,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         color: i == _step
                             ? Theme.of(context).colorScheme.primary
                             : Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest,
+                                  .colorScheme
+                                  .surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
@@ -137,7 +146,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         widget.onDone();
                       }
                     },
-                    child: Text(_step < steps.length - 1 ? 'পরের ধাপ' : 'শুরু করুন'),
+                    child: Text(
+                      _step < steps.length - 1 ? 'পরের ধাপ' : 'শুরু করুন',
+                    ),
                   ),
                 ],
               ),

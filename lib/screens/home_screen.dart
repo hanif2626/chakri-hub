@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/teletalk_service.dart';
@@ -57,9 +58,12 @@ class _AdBannerState extends State<AdBanner> {
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text('বিজ্ঞাপনের জায়গা',
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+      child: Text(
+        'বিজ্ঞাপনের জায়গা',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }
@@ -67,8 +71,11 @@ class _AdBannerState extends State<AdBanner> {
 class HomeScreen extends StatefulWidget {
   final AppController controller;
   final VoidCallback onOpenProfile;
-  const HomeScreen(
-      {super.key, required this.controller, required this.onOpenProfile});
+  const HomeScreen({
+    super.key,
+    required this.controller,
+    required this.onOpenProfile,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -125,15 +132,18 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text(circular.org,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    circular.org,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 if (days != null)
                   Chip(
-                    label: Text(days < 0
-                        ? 'সময় শেষ'
-                        : 'আর ${bnNum(days)} দিন'),
+                    label: Text(
+                      days < 0 ? 'সময় শেষ' : 'আর ${bnNum(days)} দিন',
+                    ),
                     visualDensity: VisualDensity.compact,
                   ),
               ],
@@ -145,12 +155,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: theme.textTheme.bodyMedium,
               ),
             if (circular.designations.length > 3)
-              Text('আরো ${bnNum(circular.designations.length - 3)}টি পদ…',
-                  style: theme.textTheme.bodySmall),
+              Text(
+                'আরো ${bnNum(circular.designations.length - 3)}টি পদ…',
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: 6),
             if (circular.deadline != null)
-              Text('শেষ তারিখ: ${bnDate(circular.deadline)}',
-                  style: theme.textTheme.bodySmall),
+              Text(
+                'শেষ তারিখ: ${bnDate(circular.deadline)}',
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -159,8 +173,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => DesignationScreen(
-                            controller: widget.controller,
-                            circular: circular),
+                          controller: widget.controller,
+                          circular: circular,
+                        ),
                       ),
                     ),
                     icon: const Icon(Icons.send),
@@ -189,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = c.defaultProfile;
     final visible = _visible();
     return Scaffold(
-      appBar: AppBar(title: const Text('চাকুরি Hub')),
+      appBar: AppBar(title: const Text('Job Hub')),
       body: Column(
         children: [
           Padding(
@@ -223,8 +238,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 if (c.circularsNote != null) ...[
                   const SizedBox(height: 8),
-                  Text(c.circularsNote!,
-                      style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                    c.circularsNote!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ],
             ),
@@ -233,36 +250,36 @@ class _HomeScreenState extends State<HomeScreen> {
             child: c.circularsLoading && c.circulars.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : visible.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _tab == 0 && profile.targets.isEmpty
-                                    ? 'প্রোফাইলে আপনার লক্ষ্য পদ set করুন — তাহলে মিলে যাওয়া সার্কুলার এখানে আসবে।'
-                                    : 'কোনো সার্কুলার পাওয়া যায়নি।',
-                                textAlign: TextAlign.center,
-                              ),
-                              if (_tab == 0 && profile.targets.isEmpty) ...[
-                                const SizedBox(height: 12),
-                                FilledButton(
-                                  onPressed: widget.onOpenProfile,
-                                  child: const Text('প্রোফাইলে যাই'),
-                                ),
-                              ],
-                            ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _tab == 0 && profile.targets.isEmpty
+                                ? 'প্রোফাইলে আপনার লক্ষ্য পদ set করুন — তাহলে মিলে যাওয়া সার্কুলার এখানে আসবে।'
+                                : 'কোনো সার্কুলার পাওয়া যায়নি।',
+                            textAlign: TextAlign.center,
                           ),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: c.refreshCirculars,
-                        child: ListView.builder(
-                          itemCount: visible.length,
-                          itemBuilder: (_, i) => _circularCard(visible[i]),
-                        ),
+                          if (_tab == 0 && profile.targets.isEmpty) ...[
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: widget.onOpenProfile,
+                              child: const Text('প্রোফাইলে যাই'),
+                            ),
+                          ],
+                        ],
                       ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: c.refreshCirculars,
+                    child: ListView.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (_, i) => _circularCard(visible[i]),
+                    ),
+                  ),
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(12, 6, 12, 10),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
+
 import '../app_controller.dart';
 import '../models/models.dart';
+import '../services/autofill_status_service.dart';
 
 const teletalkGreen = Color(0xFF009444);
 
@@ -24,11 +26,14 @@ class ProfileListScreen extends StatelessWidget {
           children: [
             Card(
               child: SwitchListTile(
-                secondary: const Icon(Icons.notifications_active,
-                    color: teletalkGreen),
+                secondary: const Icon(
+                  Icons.notifications_active,
+                  color: teletalkGreen,
+                ),
                 title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
                 subtitle: const Text(
-                    'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলার এলে জানিয়ে দেব'),
+                  'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলার এলে জানিয়ে দেব',
+                ),
                 value: controller.circularNotifications,
                 onChanged: (v) async {
                   await controller.setCircularNotifications(v);
@@ -41,6 +46,46 @@ class ProfileListScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.auto_fix_high, color: teletalkGreen),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Chrome অটোফিল (ঐচ্ছিক)',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FutureBuilder<AutofillStatus>(
+                      future: AutofillStatusService.load(),
+                      builder: (context, snapshot) {
+                        final status = snapshot.data;
+                        return Text(
+                          status?.isJobHub == true
+                              ? 'Job Hub অটোফিল চালু আছে।'
+                              : 'অ্যাপের ভেতরে আবেদনের জন্য এটা লাগবে না। Chrome-এ Job Hub প্রোফাইল চাইলে শুধু তখন চালু করুন।',
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: AutofillStatusService.openSettings,
+                      child: const Text('সেটিংস খুলুন'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             for (final p in controller.profiles)
               Card(
                 child: ListTile(
@@ -49,12 +94,15 @@ class ProfileListScreen extends StatelessWidget {
                     child: Icon(Icons.person, color: Colors.white),
                   ),
                   title: Text(p.profileName),
-                  subtitle: Text([
-                    if (p.isDefault) 'ডিফল্ট',
-                    if (p.targets.isNotEmpty) 'লক্ষ্য: ${p.targets.join(' • ')}',
-                    if (p.missingTeletalkLabels().isNotEmpty)
-                      '${bnNum(p.missingTeletalkLabels().length)}টি ঘর বাকি',
-                  ].join('\n')),
+                  subtitle: Text(
+                    [
+                      if (p.isDefault) 'ডিফল্ট',
+                      if (p.targets.isNotEmpty)
+                        'লক্ষ্য: ${p.targets.join(' • ')}',
+                      if (p.missingTeletalkLabels().isNotEmpty)
+                        '${bnNum(p.missingTeletalkLabels().length)}টি ঘর বাকি',
+                    ].join('\n'),
+                  ),
                   trailing: PopupMenuButton<String>(
                     onSelected: (v) async {
                       if (v == 'default') {
@@ -66,16 +114,20 @@ class ProfileListScreen extends StatelessWidget {
                     itemBuilder: (_) => [
                       if (!p.isDefault)
                         const PopupMenuItem(
-                            value: 'default', child: Text('ডিফল্ট করুন')),
+                          value: 'default',
+                          child: Text('ডিফল্ট করুন'),
+                        ),
                       if (controller.profiles.length > 1)
                         const PopupMenuItem(
-                            value: 'delete', child: Text('মুছে ফেলুন')),
+                          value: 'delete',
+                          child: Text('মুছে ফেলুন'),
+                        ),
                     ],
                   ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => ProfileEditScreen(
-                          controller: controller, profile: p),
+                      builder: (_) =>
+                          ProfileEditScreen(controller: controller, profile: p),
                     ),
                   ),
                 ),
@@ -96,8 +148,11 @@ class ProfileListScreen extends StatelessWidget {
 class ProfileEditScreen extends StatefulWidget {
   final AppController controller;
   final ApplicantProfile profile;
-  const ProfileEditScreen(
-      {super.key, required this.controller, required this.profile});
+  const ProfileEditScreen({
+    super.key,
+    required this.controller,
+    required this.profile,
+  });
 
   @override
   State<ProfileEditScreen> createState() => _ProfileEditScreenState();
@@ -113,8 +168,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     super.initState();
     for (final f in ApplicantProfile.fields) {
       if (!ApplicantProfile.options.containsKey(f.key)) {
-        _text[f.key] =
-            TextEditingController(text: widget.profile.get(f.key));
+        _text[f.key] = TextEditingController(text: widget.profile.get(f.key));
       }
     }
     _target1 = widget.profile.target1;
@@ -206,11 +260,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: teletalkGreen,
-                    fontSize: 16)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: teletalkGreen,
+                fontSize: 16,
+              ),
+            ),
             const SizedBox(height: 12),
             ...children,
           ],
@@ -222,7 +279,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   ProfileField _f(String key) =>
       ApplicantProfile.fields.firstWhere((f) => f.key == key);
 
-  Widget _targetDropdown(String label, String value, ValueChanged<String> onChanged) {
+  Widget _targetDropdown(
+    String label,
+    String value,
+    ValueChanged<String> onChanged,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DropdownButtonFormField<String>(
@@ -252,12 +313,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         padding: const EdgeInsets.all(12),
         children: [
           _section('আপনার লক্ষ্য পদ', [
-            _targetDropdown('লক্ষ্য পদ ১', _target1,
-                (v) => setState(() => _target1 = v)),
-            _targetDropdown('লক্ষ্য পদ ২ (চাইলে)', _target2,
-                (v) => setState(() => _target2 = v)),
+            _targetDropdown(
+              'লক্ষ্য পদ ১',
+              _target1,
+              (v) => setState(() => _target1 = v),
+            ),
+            _targetDropdown(
+              'লক্ষ্য পদ ২ (চাইলে)',
+              _target2,
+              (v) => setState(() => _target2 = v),
+            ),
             const Text(
-                'লক্ষ্য পদ অনুযায়ী “আপনার জন্য” তালিকায় সার্কুলার আসবে।'),
+              'লক্ষ্য পদ অনুযায়ী “আপনার জন্য” তালিকায় সার্কুলার আসবে।',
+            ),
           ]),
           _section('ব্যক্তিগত তথ্য', [
             _field(_f('nameEn')),

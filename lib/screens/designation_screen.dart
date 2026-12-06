@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../app_controller.dart';
 import '../models/models.dart';
+import '../services/autofill_status_service.dart';
 import 'apply_filler_screen.dart';
 
 /// সার্কুলারের পদগুলোর তালিকা। পদে Apply চাপলে আবেদনের ধাপ খোলে।
 class DesignationScreen extends StatelessWidget {
   final AppController controller;
   final Circular circular;
-  const DesignationScreen(
-      {super.key, required this.controller, required this.circular});
+  const DesignationScreen({
+    super.key,
+    required this.controller,
+    required this.circular,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -29,14 +34,16 @@ class DesignationScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(d.title,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(
+                      d.title,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
                     if (d.titleEn.isNotEmpty && d.titleEn != d.title)
-                      Text(d.titleEn,
-                          style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        d.titleEn,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     const SizedBox(height: 6),
                     if (d.vacancy != null)
                       Text('পদসংখ্যা: ${bnNum(d.vacancy)}টি'),
@@ -50,9 +57,10 @@ class DesignationScreen extends StatelessWidget {
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => ApplyGuideScreen(
-                                    controller: controller,
-                                    circular: circular,
-                                    designation: d),
+                                  controller: controller,
+                                  circular: circular,
+                                  designation: d,
+                                ),
                               ),
                             ),
                             icon: const Icon(Icons.send),
@@ -61,10 +69,11 @@ class DesignationScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         FilterChip(
-                          label: Text(applied ? 'আবেদন করা হয়েছে' : 'আবেদন হয়নি'),
+                          label: Text(
+                            applied ? 'আবেদন করা হয়েছে' : 'আবেদন হয়নি',
+                          ),
                           selected: applied,
-                          onSelected: (v) =>
-                              controller.setApplied(d.id, v),
+                          onSelected: (v) => controller.setApplied(d.id, v),
                         ),
                       ],
                     ),
@@ -125,9 +134,12 @@ class ApplyGuideScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(designation.title,
-              style: theme.textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            designation.title,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           Text(circular.org, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 20),
           if (missing.isEmpty)
@@ -147,35 +159,73 @@ class ApplyGuideScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('প্রোফাইলে এই ঘরগুলো বাকি আছে:',
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(
+                      'প্রোফাইলে এই ঘরগুলো বাকি আছে:',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     for (final label in missing) Text('• $label'),
                     const SizedBox(height: 8),
-                    const Text('ফর্মে এগুলো হাতে লিখতে হবে, অথবা আগে প্রোফাইলে পূরণ করে নিন।'),
+                    const Text(
+                      'ফর্মে এগুলো হাতে লিখতে হবে, অথবা আগে প্রোফাইলে পূরণ করে নিন।',
+                    ),
                   ],
                 ),
               ),
             ),
           const SizedBox(height: 20),
-          Text('কীভাবে আবেদন করবেন',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            'কীভাবে আবেদন করবেন',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
           const Text(
-              '১. নিচের বোতামে চাপ দিলে আবেদনের ফর্ম অ্যাপের ভেতরেই খুলবে।\n'
-              '২. “প্রোফাইল দিয়ে পূরণ করুন” চাপলে ঘরগুলো একে একে ভরবে — Upazila ও Group-সহ।\n'
-              '৩. বাকি ঘর থাকলে তালিকা দেখাবে, সেগুলো হাতে পূরণ করুন।\n'
-              '৪. ছবি ও স্বাক্ষর নিজে বেছে দিন।\n'
-              '৫. সব মিলিয়ে দেখে Submit করুন, তারপর এখানে এসে “আবেদন করা হয়েছে” টিক দিন।'),
+            '১. নিচের বোতামে চাপ দিলে আবেদনের ফর্ম অ্যাপের ভেতরেই খুলবে।\n'
+            '২. “প্রোফাইল দিয়ে পূরণ করুন” চাপলে ঘরগুলো একে একে ভরবে — Upazila ও Group-সহ।\n'
+            '৩. বাকি ঘর থাকলে তালিকা দেখাবে, সেগুলো হাতে পূরণ করুন।\n'
+            '৪. ছবি ও স্বাক্ষর নিজে বেছে দিন।\n'
+            '৫. সব মিলিয়ে দেখে Submit করুন, তারপর এখানে এসে “আবেদন করা হয়েছে” টিক দিন।',
+          ),
+          const SizedBox(height: 20),
+          FutureBuilder<AutofillStatus>(
+            future: AutofillStatusService.load(),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return const SizedBox.shrink();
+              final status = snapshot.data!;
+              final label = status.currentLabel;
+              return Card(
+                child: ListTile(
+                  leading: Icon(
+                    status.isJobHub ? Icons.check_circle : Icons.info_outline,
+                  ),
+                  title: Text(
+                    status.isJobHub
+                        ? 'Job Hub অটোফিল চালু আছে'
+                        : 'পাসওয়ার্ড ম্যানেজার বদলাতে হবে না',
+                  ),
+                  subtitle: Text(
+                    status.isJobHub
+                        ? 'Chrome-এ খুললেও প্রোফাইল আসতে পারে; তবু অ্যাপের ভেতরে পূরণ করলে Upazila ও Group-সহ ধাপে ধাপে ভরবে।'
+                        : label != null && label.isNotEmpty
+                        ? 'বর্তমান অটোফিল: $label। এই ফর্ম অ্যাপের ভেতরেই পূরণ হবে; Chrome-এ খুললে Job Hub প্রোফাইল আসবে না।'
+                        : 'বর্তমান অটোফিল যেটাই থাকুক, এই ফর্ম অ্যাপের ভেতরেই পূরণ হবে; Chrome-এ খুললে Job Hub প্রোফাইল আসবে না।',
+                  ),
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => _openFiller(context),
             icon: const Icon(Icons.auto_fix_high),
             label: const Text('ফর্ম খুলে পূরণ করুন'),
             style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16)),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(

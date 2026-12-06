@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../app_controller.dart';
+import '../models/models.dart';
 
 class TrackerScreen extends StatelessWidget {
   final AppController controller;
@@ -12,39 +14,81 @@ class TrackerScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          final rows = <({String org, String title, String id})>[];
-          for (final c in controller.circulars) {
-            for (final d in c.designations) {
-              rows.add((org: c.org, title: d.title, id: d.id));
+          final rows = <({Circular circular, Designation designation})>[];
+          for (final circular in controller.circulars) {
+            for (final designation in circular.designations) {
+              if (controller.isApplied(designation.id)) {
+                rows.add((circular: circular, designation: designation));
+              }
             }
           }
-          if (rows.isEmpty) {
-            return const Center(child: Text('এখনো কোনো পদ নেই।'));
-          }
-          final appliedCount =
-              rows.where((r) => controller.isApplied(r.id)).length;
+          rows.sort((a, b) {
+            final aDeadline = a.circular.deadline;
+            final bDeadline = b.circular.deadline;
+            if (aDeadline == null && bDeadline != null) return 1;
+            if (aDeadline != null && bDeadline == null) return -1;
+            if (aDeadline != null && bDeadline != null) {
+              final byDeadline = aDeadline.compareTo(bDeadline);
+              if (byDeadline != 0) return byDeadline;
+            }
+            final byOrg = a.circular.org.compareTo(b.circular.org);
+            if (byOrg != 0) return byOrg;
+            return a.designation.title.compareTo(b.designation.title);
+          });
+
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.track_changes),
-                  title: Text(
-                      'আবেদন করা হয়েছে: ${bnNum(appliedCount)}টি পদে'),
-                  subtitle:
-                      Text('মোট পদ: ${bnNum(rows.length)}টি'),
+                  title: Text('আবেদন করা হয়েছে: ${bnNum(rows.length)}টি পদে'),
+                  subtitle: const Text('ট্র্যাকারে শুধু আবেদন করা পদই থাকবে।'),
                 ),
               ),
               const SizedBox(height: 8),
-              for (final r in rows)
+              if (rows.isEmpty)
                 Card(
-                  child: SwitchListTile(
-                    title: Text(r.title),
-                    subtitle: Text(r.org),
-                    value: controller.isApplied(r.id),
-                    onChanged: (v) => controller.setApplied(r.id, v),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.assignment_outlined,
+                          size: 56,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'এখনো কোনো আবেদন ট্র্যাক করা হয়নি।',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'হোম থেকে Apply করে আবেদন শেষে “আবেদন করা হয়েছে” টিক দিলে সেই পদ এখানে আসবে।',
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                )
+              else
+                for (final row in rows)
+                  Card(
+                    child: SwitchListTile(
+                      title: Text(row.designation.title),
+                      subtitle: Text(
+                        row.circular.deadline == null
+                            ? row.circular.org
+                            : '${row.circular.org}\nশেষ তারিখ: ${bnDate(row.circular.deadline)}',
+                      ),
+                      value: true,
+                      onChanged: (_) =>
+                          controller.setApplied(row.designation.id, false),
+                    ),
+                  ),
             ],
           );
         },

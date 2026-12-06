@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+
 import 'app_controller.dart';
 import 'screens/designation_screen.dart';
 import 'screens/documents_screen.dart';
@@ -93,7 +94,9 @@ class _RootScreenState extends State<RootScreen> {
           navigatorKey.currentState?.push(
             MaterialPageRoute(
               builder: (_) => DesignationScreen(
-                  controller: _controller, circular: circular),
+                controller: _controller,
+                circular: circular,
+              ),
             ),
           );
           return;
@@ -123,8 +126,10 @@ class _RootScreenState extends State<RootScreen> {
             children: [
               Icon(Icons.work, size: 64, color: Color(0xFF009444)),
               SizedBox(height: 16),
-              Text('চাকুরি Hub',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              Text(
+                'Job Hub',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
               SizedBox(height: 16),
               CircularProgressIndicator(),
             ],
@@ -169,7 +174,9 @@ class _RootScreenState extends State<RootScreen> {
           NavigationDestination(icon: Icon(Icons.person), label: 'প্রোফাইল'),
           NavigationDestination(icon: Icon(Icons.folder), label: 'ডকুমেন্ট'),
           NavigationDestination(
-              icon: Icon(Icons.track_changes), label: 'ট্র্যাকার'),
+            icon: Icon(Icons.track_changes),
+            label: 'ট্র্যাকার',
+          ),
         ],
       ),
     );
