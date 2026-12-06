@@ -76,6 +76,32 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     if (platform is AndroidWebViewController) {
       platform.setUseWideViewPort(true);
       platform.setOnShowFileSelector((params) async {
+        final saved = widget.controller.documents
+            .where((d) =>
+                d.path.isNotEmpty &&
+                (d.type.contains('ছবি') || d.type.contains('স্বাক্ষর')))
+            .toList();
+        if (saved.isNotEmpty && mounted) {
+          final chosen = await showDialog<String>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: const Text('কোন ফাইল দেবেন?'),
+              children: [
+                for (final d in saved)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, d.path),
+                    child: Text('সেভ করা ${d.type}'),
+                  ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, ''),
+                  child: const Text('ফোন থেকে বাছুন'),
+                ),
+              ],
+            ),
+          );
+          if (chosen != null && chosen.isNotEmpty) return [chosen];
+          if (chosen == null) return <String>[];
+        }
         final result = await FilePicker.platform.pickFiles(
           allowMultiple: params.mode == FileSelectorMode.openMultiple,
           type: FileType.any,

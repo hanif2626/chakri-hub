@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -100,6 +103,29 @@ class _HomeScreenState extends State<HomeScreen> {
       ].join(' ').toLowerCase();
       return hay.contains(q);
     }).toList();
+  }
+
+  DocumentEntry? _docOf(String typePart) {
+    for (final d in widget.controller.documents) {
+      if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
+    }
+    return null;
+  }
+
+  Future<void> _pickDoc(String type) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+    );
+    final path = result?.files.first.path;
+    if (path == null || !mounted) return;
+    await widget.controller.addDocument(DocumentEntry(
+      id: 'doc${DateTime.now().millisecondsSinceEpoch}',
+      type: type,
+      name: result!.files.first.name,
+      path: path,
+    ));
+    if (mounted) setState(() {});
   }
 
   Future<void> _openPdf(Circular circular) async {
@@ -212,11 +238,70 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (profile.targets.isNotEmpty)
-                  Text(
-                    'আপনার লক্ষ্য: ${profile.targets.join(' • ')}',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: const Color(0xFF2E7D32),
+                          backgroundImage: _docOf('ছবি') != null
+                              ? FileImage(File(_docOf('ছবি')!.path))
+                              : null,
+                          child: _docOf('ছবি') == null
+                              ? const Icon(Icons.person,
+                                  color: Colors.white, size: 30)
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                profile.get('nameEn').isNotEmpty
+                                    ? profile.get('nameEn')
+                                    : profile.profileName,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              if (profile.targets.isNotEmpty)
+                                Text(
+                                  'লক্ষ্য: ${profile.targets.join(' • ')}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              Row(
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => _pickDoc('ছবি (Photo)'),
+                                    icon: const Icon(Icons.photo_camera,
+                                        size: 16),
+                                    label: const Text('ছবি'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () =>
+                                        _pickDoc('স্বাক্ষর (Signature)'),
+                                    icon: const Icon(Icons.draw, size: 16),
+                                    label: const Text('স্বাক্ষর'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit),
+                          onPressed: widget.onOpenProfile,
+                          tooltip: 'প্রোফাইল',
+                        ),
+                      ],
+                    ),
                   ),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   decoration: const InputDecoration(
@@ -251,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : visible.isEmpty
                 ? Center(
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,

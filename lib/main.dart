@@ -170,11 +170,24 @@ class _RootScreenState extends State<RootScreen> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'হোম'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'প্রোফাইল'),
-          NavigationDestination(icon: Icon(Icons.folder), label: 'ডকুমেন্ট'),
           NavigationDestination(
-            icon: Icon(Icons.track_changes),
+            icon: Icon(Icons.home_outlined, color: Color(0xFF2E7D32)),
+            selectedIcon: Icon(Icons.home, color: Color(0xFF2E7D32)),
+            label: 'হোম',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline, color: Color(0xFF1565C0)),
+            selectedIcon: Icon(Icons.person, color: Color(0xFF1565C0)),
+            label: 'প্রোফাইল',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.folder_outlined, color: Color(0xFFEF6C00)),
+            selectedIcon: Icon(Icons.folder, color: Color(0xFFEF6C00)),
+            label: 'ডকুমেন্ট',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.track_changes_outlined, color: Color(0xFF6A1B9A)),
+            selectedIcon: Icon(Icons.track_changes, color: Color(0xFF6A1B9A)),
             label: 'ট্র্যাকার',
           ),
         ],

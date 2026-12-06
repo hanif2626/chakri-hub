@@ -32,6 +32,8 @@ const _script = r'''
     return st.display!=='none' && st.visibility!=='hidden';
   }
   function labelText(el){
+    var cached=_labelCache.get(el);
+    if(cached!==undefined) return cached;
     var parts=[];
     if(el.id){ var l=document.querySelector('label[for="'+CSS.escape(el.id)+'"]'); if(l) parts.push(l.innerText||l.textContent||''); }
     var wrap = el.closest('label'); if(wrap) parts.push(wrap.innerText||'');
@@ -40,7 +42,9 @@ const _script = r'''
     parts.push(el.name||''); parts.push(el.id||'');
     var row = el.closest('tr, .form-group, .row, li, td, div');
     if(row){ var t=(row.innerText||'').slice(0,200); parts.push(t); }
-    return parts.join(' ');
+    var joined=parts.join(' ');
+    _labelCache.set(el, joined);
+    return joined;
   }
   function sectionOf(el){
     var s = ((el.name||'')+' '+(el.id||'')).toLowerCase();
@@ -100,19 +104,24 @@ const _script = r'''
     var end = Date.now()+ms;
     while(Date.now()<end){
       if(pickOption(sel,val)) return true;
-      await sleep(250);
+      await sleep(60);
     }
     return pickOption(sel,val);
   }
+  var _fieldsCache=null;
+  var _labelCache=new WeakMap();
   function fields(){
-    return Array.prototype.slice.call(document.querySelectorAll('input,select,textarea')).filter(function(el){
+    if(_fieldsCache) return _fieldsCache;
+    _fieldsCache = Array.prototype.slice.call(document.querySelectorAll('input,select,textarea')).filter(function(el){
       if(!visible(el)) return false;
       var t=(el.type||'').toLowerCase();
       if(t==='file'||t==='submit'||t==='button'||t==='image'||t==='reset') return false;
       if(/captcha/i.test((el.name||'')+(el.id||'')+labelText(el))) return false;
       return true;
     });
+    return _fieldsCache;
   }
+  function refreshFields(){ _fieldsCache=null; _labelCache=new WeakMap(); }
   function findField(def){
     var cands=[];
     fields().forEach(function(el){
@@ -150,7 +159,7 @@ const _script = r'''
     while(Date.now()<end){
       var el=findField(def);
       if(el) return el;
-      await sleep(300);
+      await sleep(60);
     }
     return findField(def);
   }
@@ -167,10 +176,13 @@ const _script = r'''
     if(!val) return true;
     var el = await waitField(def, def.wait||1500);
     if(!el) return !!def.optional;
+    try{ el.scrollIntoView({block:'center', behavior:'auto'}); el.style.outline='2px solid #2e7d32'; setTimeout(function(){ el.style.outline=''; }, 700); }catch(e){}
     var tag = el.tagName.toLowerCase();
     var type = (el.type||'').toLowerCase();
     if(tag==='select'){
-      return await waitOption(el, val, def.wait||5000);
+      var okSel = await waitOption(el, val, def.wait||5000);
+      refreshFields();
+      return okSel;
     }
     if(type==='radio'||type==='checkbox'){
       var name = el.name;
@@ -179,7 +191,7 @@ const _script = r'''
       for(var i=0;i<group.length;i++){
         var r=group[i];
         var lab = norm(labelText(r)+' '+(r.value||''));
-        if(lab.indexOf(want)>=0 || norm(r.value)===want){ r.checked=true; fire(r); r.click && r.click(); return true; }
+        if(lab.indexOf(want)>=0 || norm(r.value)===want){ r.checked=true; fire(r); r.click && r.click(); refreshFields(); return true; }
       }
       return false;
     }
@@ -264,7 +276,7 @@ const _script = r'''
       try{ ok = await fillOne(todo[i]); }catch(e){ ok=false; }
       if(ok) filled++; else unresolved.push(todo[i].bn);
       post({filled:filled,total:total,done:false,unresolved:unresolved});
-      await sleep(120);
+      await sleep(15);
     }
     post({filled:filled,total:total,done:true,unresolved:unresolved});
   })();

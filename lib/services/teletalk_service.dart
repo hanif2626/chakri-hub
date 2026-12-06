@@ -153,26 +153,29 @@ class TeletalkService {
       if (path.startsWith('http://') || path.startsWith('https://')) return path;
       final p = path.replaceFirst(RegExp(r'^/+'), '');
       final noPublic = p.replaceFirst(RegExp(r'^public/'), '');
-      final candidates = <String>{
-        '$_site/$p',
+      final candidates = <String>[
         '$_site/$noPublic',
-        '$_site/api/v1/$noPublic',
-        '$_site/files/$noPublic',
+        '$_site/$p',
         '$_site/storage/$noPublic',
-      };
+        '$_site/files/$noPublic',
+        '$_site/api/v1/$noPublic',
+      ];
       for (final u in candidates) {
         try {
-          final r = await http
-              .head(Uri.parse(u))
-              .timeout(const Duration(seconds: 8));
+          final r = await http.get(Uri.parse(u), headers: {
+            'user-agent': _ua,
+            'range': 'bytes=0-1023',
+          }).timeout(const Duration(seconds: 8));
           final ct = (r.headers['content-type'] ?? '').toLowerCase();
-          if (r.statusCode == 200 &&
-              (ct.contains('pdf') || ct.contains('octet-stream'))) {
+          final magic = r.bodyBytes.length >= 4 &&
+              String.fromCharCodes(r.bodyBytes.take(4)) == '%PDF';
+          if ((r.statusCode == 200 || r.statusCode == 206) &&
+              (magic || ct.contains('pdf') || ct.contains('octet-stream'))) {
             return u;
           }
         } catch (_) {}
       }
-      return '$_site/$p';
+      return '$_site/$noPublic';
     } catch (_) {
       return null;
     }
