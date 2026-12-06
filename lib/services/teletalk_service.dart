@@ -103,8 +103,12 @@ class TeletalkService {
       final first = jobs.first;
       DateTime? deadline;
       final designations = <Designation>[];
+      final today = DateTime.now();
+      final todayStart = DateTime(today.year, today.month, today.day);
       for (final job in jobs) {
         final dl = _bdDate(job['deadline_date']);
+        // মেয়াদ শেষ হয়ে গেলে সেই পদ আর দেখানো হবে না।
+        if (dl != null && dl.isBefore(todayStart)) continue;
         if (dl != null && (deadline == null || dl.isBefore(deadline))) {
           deadline = dl;
         }
@@ -122,6 +126,7 @@ class TeletalkService {
           primaryId: pid,
         ));
       }
+      if (designations.isEmpty) return;
       circulars.add(Circular(
         id: 'org-$orgKey',
         orgName: (first['org_name'] ?? '').toString().trim(),
