@@ -60,7 +60,7 @@
             android:value="ca-app-pub-3940256099942544~3347511713"/>
             <service
             android:name=".PinNotificationService"
-            android:label="Job Hub ফি PIN"
+            android:label="Job Hub"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>
