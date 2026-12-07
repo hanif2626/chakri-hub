@@ -26,6 +26,26 @@ class AdmitCheckService {
       final applyUrl = record['applyUrl']?.toString() ?? '';
       final uri = Uri.tryParse(applyUrl);
       if (uri == null || uri.host.isEmpty) continue;
+      // সরাসরি অ্যাডমিট পেজ যাচাই: প্রকাশ না হলে পেজে লাল বার্তা থাকে।
+      try {
+        final admitRes = await http
+            .get(Uri.parse('https://${uri.host}/admitcard/'))
+            .timeout(const Duration(seconds: 20));
+        final admitBody = admitRes.body.toLowerCase();
+        final published = admitRes.statusCode == 200 &&
+            !admitBody.contains('has not been published') &&
+            (admitBody.contains('user id') || admitBody.contains('password'));
+        final admitKey = 'admit_${entry.key}';
+        if (published && hashes[admitKey] != 'yes') {
+          hashes[admitKey] = 'yes';
+          changed = true;
+          await NotificationService.show(
+            title: 'অ্যাডমিট কার্ড পাওয়া যাচ্ছে',
+            body:
+                '${record['org'] ?? ''} ${record['post'] ?? ''} — User ID ও Password দিয়ে অ্যাডমিট নামান',
+          );
+        }
+      } catch (_) {}
       try {
         final res = await http
             .get(Uri.parse('https://${uri.host}/'))

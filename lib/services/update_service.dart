@@ -10,7 +10,7 @@ const appVersion = '1.2.0';
 /// এই build-এর release নম্বর (GitHub release tag v27 = 27)।
 /// প্রতিটি নতুন build-এ এই নম্বর ও pubspec-এর +নম্বর একসাথে বাড়াতে হবে,
 /// নাহলে আপডেট পেজ বারবার আসবে।
-const appRelease = 44;
+const appRelease = 45;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =
