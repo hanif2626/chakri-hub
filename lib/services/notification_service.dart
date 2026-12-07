@@ -74,6 +74,16 @@ class NotificationService {
     return hash;
   }
 
+  /// সাধারণ নোটিফিকেশন (অ্যাডমিট/পরীক্ষার নোটিশ ইত্যাদি)।
+  static Future<void> show({required String title, required String body}) async {
+    await _plugin.show(
+      id: stableId('$title$body'),
+      title: title,
+      body: body,
+      notificationDetails: _details(body),
+    );
+  }
+
   static String _deadlineLine(Circular c) =>
       c.deadline == null ? '' : '\nশেষ তারিখ: ${bnDate(c.deadline)}';
 

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
+import 'admit_check_service.dart';
 import 'circular_check_service.dart';
 import 'notification_service.dart';
 
@@ -13,6 +14,7 @@ void callbackDispatcher() {
       WidgetsFlutterBinding.ensureInitialized();
       await NotificationService.initialize();
       await CircularCheckService().checkNow(notify: true);
+      await AdmitCheckService().checkNow();
       return true;
     } catch (_) {
       // ব্যর্থ হলে WorkManager পরে আবার চেষ্টা করবে।

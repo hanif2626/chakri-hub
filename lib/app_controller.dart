@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'models/models.dart';
 import 'services/circular_check_service.dart';
 import 'services/profile_store.dart';
@@ -38,7 +40,31 @@ class AppController extends ChangeNotifier {
     circularNotifications = await store.circularNotificationsEnabled();
     loaded = true;
     notifyListeners();
+    await _applyFeeSuccess();
     await refreshCirculars();
+  }
+
+  /// ফি সফল হওয়ার SMS এলে পদটি নিজে থেকে Applied হয়ে যায়,
+  /// User ID ও Password ট্র্যাকারে সেভ হয়।
+  Future<void> _applyFeeSuccess() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('fee_success_json');
+      final designationId = prefs.getString('pending_fee_designation');
+      if (raw == null || designationId == null) return;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final existing = payments[designationId] ?? {};
+      await savePayment(designationId, {
+        ...existing,
+        'userId': data['userId'],
+        'password': data['password'],
+        'paid': true,
+      });
+      await setApplied(designationId, true);
+      await prefs.remove('fee_success_json');
+      await prefs.remove('pending_fee_designation');
+      await prefs.remove('pending_fee_keyword');
+    } catch (_) {}
   }
 
   Future<void> setCircularNotifications(bool value) async {

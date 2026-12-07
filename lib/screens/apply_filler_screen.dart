@@ -350,6 +350,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   Future<void> _payStep1() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('pending_fee_keyword', _payKeyword);
+    await prefs.setString('pending_fee_designation', widget.designation.id);
     await SmsPaymentService.drainBodies();
     setState(() => _payStage = 'waitingPin');
     _startPayPolling();

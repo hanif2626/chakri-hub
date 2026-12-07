@@ -1,0 +1,65 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'notification_service.dart';
+import 'profile_store.dart';
+
+/// আবেদন করা পদের টেলিটক সাইটের Notice Board বদলালে
+/// (অ্যাডমিট/পরীক্ষা/রেজাল্ট নোটিশ) ব্যবহারকারীকে জানায়।
+class AdmitCheckService {
+  static const _hashKey = 'notice_hashes_v1';
+
+  Future<void> checkNow() async {
+    final store = ProfileStore();
+    final payments = await store.loadPayments();
+    if (payments.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final hashes = <String, String>{};
+    final raw = prefs.getString(_hashKey);
+    if (raw != null) {
+      (jsonDecode(raw) as Map).forEach((k, v) => hashes['$k'] = '$v');
+    }
+    var changed = false;
+    for (final entry in payments.entries) {
+      final record = entry.value;
+      if (record['paid'] != true) continue;
+      final applyUrl = record['applyUrl']?.toString() ?? '';
+      final uri = Uri.tryParse(applyUrl);
+      if (uri == null || uri.host.isEmpty) continue;
+      try {
+        final res = await http
+            .get(Uri.parse('https://${uri.host}/'))
+            .timeout(const Duration(seconds: 20));
+        if (res.statusCode != 200) continue;
+        final body = res.body.toLowerCase();
+        final notice = _extractNotice(body);
+        if (notice.isEmpty) continue;
+        final hash = notice.hashCode.toString();
+        final previous = hashes[entry.key];
+        if (previous != null && previous != hash) {
+          await NotificationService.show(
+            title: 'নতুন নোটিশ এসেছে',
+            body:
+                '${record['org'] ?? ''} ${record['post'] ?? ''} — অ্যাডমিট/পরীক্ষার নোটিশ দেখুন',
+          );
+        }
+        if (previous != hash) {
+          hashes[entry.key] = hash;
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    if (changed) await prefs.setString(_hashKey, jsonEncode(hashes));
+  }
+
+  String _extractNotice(String body) {
+    final keywords = ['admit', 'exam', 'result', 'notice', 'অ্যাডমিট', 'পরীক্ষা'];
+    final buffer = StringBuffer();
+    for (final line in body.split('\n')) {
+      final clean = line.replaceAll(RegExp(r'<[^>]*>'), ' ').trim();
+      if (clean.length < 10 || clean.length > 300) continue;
+      if (keywords.any(clean.contains)) buffer.writeln(clean);
+    }
+    return buffer.toString();
+  }
+}

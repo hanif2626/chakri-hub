@@ -18,6 +18,15 @@ class PinNotificationService : NotificationListenerService() {
             val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
                 ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
             if (!title.contains("16222") && !text.contains("16222")) return
+            val prefs0 = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val okMatch = Regex("""payment completed.*?User ID: ([A-Z0-9]+), Password: ([A-Z0-9]+)""", RegexOption.IGNORE_CASE).find(text)
+            if (okMatch != null) {
+                prefs0.edit().putString(
+                    "flutter.fee_success_json",
+                    "{\"userId\":\"" + okMatch.groupValues[1] + "\",\"password\":\"" + okMatch.groupValues[2] + "\"}"
+                ).apply()
+                return
+            }
             val pinMatch = Regex("""PIN is (\d{8})""").find(text) ?: return
             val pin = pinMatch.groupValues[1]
             val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
