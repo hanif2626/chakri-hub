@@ -65,6 +65,10 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
         'FillerProgress',
         onMessageReceived: _onProgress,
       )
+      ..addJavaScriptChannel(
+        'FilePick',
+        onMessageReceived: _onFilePick,
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (p) {
@@ -82,6 +86,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             if (mounted) setState(() => _urlText = u);
             _web.runJavaScript(
               "(function(){var sw2=window.screen.width||window.innerWidth;var kids=document.body?document.body.children:[];var minL=1e9,maxR=0;for(var i=0;i<kids.length;i++){var r=kids[i].getBoundingClientRect();if(r.width>0){if(r.left<minL)minL=r.left;if(r.right>maxR)maxR=r.right;}}var cw=maxR-minL;if(cw<50)cw=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0);if(cw>50){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+Math.round(cw)+', initial-scale='+(sw2/cw)+', maximum-scale=3, user-scalable=yes';if(document.body)document.body.style.margin='0';}})();",
+            );
+            _web.runJavaScript(
+              "(function(){if(window.__jhFileHook)return;window.__jhFileHook=1;document.addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&(t.type||'').toLowerCase()==='file'){e.preventDefault();e.stopPropagation();window.__jhFileInput=t;FilePick.postMessage(JSON.stringify({name:t.name||'',id:t.id||''}));}},true);})();",
             );
             try {
               final r = await _web.runJavaScriptReturningResult(
@@ -200,6 +207,56 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     }
     final uri = Uri.tryParse(widget.url);
     if (uri != null) _web.loadRequest(uri);
+  }
+
+  Future<void> _onFilePick(JavaScriptMessage message) async {
+    // WebView-র file chooser সাইটে ফাইলের নাম/ধরন ঠিকমতো পৌঁছে দেয় না,
+    // তাই ছবি নিজে পড়ে সঠিক নাম ও image/jpeg ধরনসহ ইনপুটে বসাই।
+    final saved = widget.controller.documents
+        .where((d) =>
+            d.path.isNotEmpty &&
+            (d.type.contains('ছবি') || d.type.contains('স্বাক্ষর')))
+        .toList();
+    String? path;
+    if (saved.isNotEmpty && mounted) {
+      final chosen = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('কোন ফাইল দেবেন?'),
+          children: [
+            for (final d in saved)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, d.path),
+                child: Text('সেভ করা ${d.type}'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: const Text('ফোন থেকে বাছুন'),
+            ),
+          ],
+        ),
+      );
+      if (chosen == null) return;
+      if (chosen.isNotEmpty) path = chosen;
+    }
+    if (path == null) {
+      final result = await FilePicker.platform.pickFiles(type: FileType.any);
+      path = result?.files.first.path;
+      if (path == null) return;
+    }
+    try {
+      final bytes = await File(path).readAsBytes();
+      final b64 = base64Encode(bytes);
+      await _web.runJavaScript(
+        "(function(){var inp=window.__jhFileInput;if(!inp)return;"
+        "var bin=atob('$b64');var arr=new Uint8Array(bin.length);"
+        "for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);"
+        "var f=new File([arr],'photo.jpg',{type:'image/jpeg'});"
+        "var dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;"
+        "inp.dispatchEvent(new Event('input',{bubbles:true}));"
+        "inp.dispatchEvent(new Event('change',{bubbles:true}));})();",
+      );
+    } catch (_) {}
   }
 
   void _onProgress(JavaScriptMessage message) {
