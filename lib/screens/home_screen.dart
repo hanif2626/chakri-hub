@@ -474,9 +474,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 1, label: Text('সব সার্কুলার (${bnNum(controller.circulars.length)}টি)')),
-                    ButtonSegment(value: 0, label: Text('আপনার জন্য')),
+                  segments: [
+                    ButtonSegment(value: 1, label: Text('সব সার্কুলার (${bnNum(c.circulars.length)}টি)')),
+                    const ButtonSegment(value: 0, label: Text('আপনার জন্য')),
                   ],
                   selected: {_tab},
                   onSelectionChanged: (s) => setState(() => _tab = s.first),
