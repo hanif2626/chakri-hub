@@ -407,7 +407,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   SizedBox(width: 10),
                   Expanded(
                       child: Text(
-                          'SMS পাঠিয়ে ফিরে আসুন। ফিরতি SMS-এর PIN এখানে বসান।')),
+                          'SMS পাঠিয়ে এই অ্যাপে ফিরে আসুন। ফিরতি SMS-এর PIN নিচে বসিয়ে পাঠান চাপলেই দ্বিতীয় SMS তৈরি হয়ে যাবে—নিজে টাইপ করতে হবে না।')),
                 ],
               ),
               const SizedBox(height: 8),
