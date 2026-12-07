@@ -77,6 +77,12 @@ class DesignationScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => _openPastQuestions(context, d),
+                      icon: const Icon(Icons.menu_book),
+                      label: const Text('বিগত সালের প্রশ্ন দেখুন'),
+                    ),
                   ],
                 ),
               ),
@@ -85,6 +91,45 @@ class DesignationScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openPastQuestions(
+      BuildContext context, Designation d) async {
+    final title = d.titleEn.isNotEmpty ? d.titleEn : d.title;
+    final uri = Uri.parse(
+        'smartstudy://qbank-post/${Uri.encodeComponent(title)}');
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && context.mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('SmartStudy ইনস্টল করুন'),
+          content: const Text(
+              'বিগত সালের প্রশ্ন দেখতে SmartStudy অ্যাপ লাগবে। ইনস্টল করে আবার এই বাটনে চাপ দিলে সরাসরি এই পদের প্রশ্নব্যাংক খুলবে।'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('পরে')),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                launchUrl(
+                  Uri.parse(
+                      'https://github.com/hanif4343/smartstudybd/releases/download/v1.3-b9913/SmartStudy-v1.3-b9913.apk'),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              child: const Text('ডাউনলোড করুন'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 }
 

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -101,13 +104,54 @@ class _RootScreenState extends State<RootScreen> {
   void initState() {
     super.initState();
     NotificationService.tappedPayload.addListener(_onNotificationTap);
+    _initDeepLinks();
     _init();
   }
 
   @override
   void dispose() {
     NotificationService.tappedPayload.removeListener(_onNotificationTap);
+    _linkSub?.cancel();
     super.dispose();
+  }
+
+  StreamSubscription<Uri>? _linkSub;
+
+  void _initDeepLinks() {
+    final appLinks = AppLinks();
+    appLinks.getInitialLink().then((uri) {
+      if (uri != null) _handleDeepLink(uri);
+    }).catchError((_) {});
+    _linkSub = appLinks.uriLinkStream.listen(_handleDeepLink,
+        onError: (_) {});
+  }
+
+  void _handleDeepLink(Uri uri) {
+    if (uri.scheme != 'jobhub' || uri.host != 'circular') return;
+    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+    if (id.isEmpty) return;
+    // সার্কুলার লোড না হলে একটু পরে আবার চেষ্টা।
+    void open() {
+      for (final circular in _controller.circulars) {
+        if (circular.id == id) {
+          navigatorKey.currentState?.push(
+            MaterialPageRoute(
+              builder: (_) => DesignationScreen(
+                controller: _controller,
+                circular: circular,
+              ),
+            ),
+          );
+          return;
+        }
+      }
+    }
+
+    if (_controller.circulars.isEmpty) {
+      Future.delayed(const Duration(seconds: 3), open);
+    } else {
+      open();
+    }
   }
 
   void _onNotificationTap() =>

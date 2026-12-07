@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_controller.dart';
@@ -94,7 +95,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = widget.controller;
     final base = _tab == 0
         ? TeletalkService.personalized(c.circulars, c.defaultProfile)
-        : c.circulars;
+        : _tab == 2
+            ? c.circulars.where((x) => c.isSavedCircular(x.id)).toList()
+            : c.circulars;
     if (_query.trim().isEmpty) return base;
     final q = _query.trim().toLowerCase();
     return base.where((circular) {
@@ -212,10 +215,42 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: widget.controller.isSavedCircular(circular.id)
+                      ? 'সেভ করা আছে'
+                      : 'সেভ করুন',
+                  icon: Icon(widget.controller.isSavedCircular(circular.id)
+                      ? Icons.bookmark
+                      : Icons.bookmark_border),
+                  onPressed: () => widget.controller.setSavedCircular(
+                      circular.id,
+                      !widget.controller.isSavedCircular(circular.id)),
+                ),
+                IconButton(
+                  tooltip: 'শেয়ার করুন',
+                  icon: const Icon(Icons.share),
+                  onPressed: () => _shareCircular(circular),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _shareCircular(Circular circular) async {
+    final posts = circular.designations
+        .map((d) => '• ${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}')
+        .join('\n');
+    final text = '${circular.org}\n$posts'
+        '${circular.deadline == null ? '' : '\nশেষ তারিখ: ${bnDate(circular.deadline)}'}'
+        '\n\nJob Hub অ্যাপে খুলুন: jobhub://circular/${circular.id}'
+        '\nJob Hub ডাউনলোড: https://github.com/hanif2626/chakri-hub/releases/latest';
+    await SharePlus.instance.share(ShareParams(text: text));
   }
 
   void _openNotifications() {
@@ -355,7 +390,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.info_outline),
                   title: Text('Job Hub'),
-                  subtitle: Text('সংস্করণ ৪৮'),
+                  subtitle: Text('সংস্করণ ৪৯'),
                 ),
               ],
             ),
@@ -477,6 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   segments: [
                     ButtonSegment(value: 1, label: Text('সব সার্কুলার (${bnNum(c.circulars.length)}টি)')),
                     const ButtonSegment(value: 0, label: Text('আপনার জন্য')),
+                    const ButtonSegment(value: 2, label: Text('সেভ করা')),
                   ],
                   selected: {_tab},
                   onSelectionChanged: (s) => setState(() => _tab = s.first),

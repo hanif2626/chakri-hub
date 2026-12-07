@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../app_controller.dart';
+import 'crop_screen.dart';
 import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 
@@ -200,11 +201,21 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
     final path = result?.files.first.path;
     if (path == null || !mounted) return;
+    // আগে ব্যবহারকারী ক্রপ করে অংশ বাছবেন, তারপর মাপ ঠিক করে নতুন কপি।
+    final cropped = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => CropScreen(
+          sourcePath: path,
+          isSignature: type.contains('স্বাক্ষর'),
+        ),
+      ),
+    );
+    if (cropped == null || !mounted) return;
     await widget.controller.addDocument(DocumentEntry(
       id: 'doc${DateTime.now().millisecondsSinceEpoch}',
       type: type,
-      name: result!.files.first.name,
-      path: path,
+      name: cropped.split('/').last,
+      path: cropped,
     ));
     if (mounted) setState(() {});
   }
@@ -252,7 +263,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           ),
         ],
       ),
-      const Text('আবেদন ফর্মে ছবি/স্বাক্ষর চাইলে এখানে সেভ করা ফাইল বেছে দেওয়া যাবে।'),
+      const Text('ছবি বাছলে আগে ক্রপ করে অংশ বেছে নিতে হবে; অ্যাপ ছবি 300×300 ও স্বাক্ষর 300×80 JPG করে সেভ করবে। আসল ফাইল অক্ষত থাকবে।'),
     ]);
   }
 

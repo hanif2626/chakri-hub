@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../models/models.dart';
+import 'admit_screen.dart';
 
 class TrackerScreen extends StatelessWidget {
   final AppController controller;
@@ -77,7 +78,9 @@ class TrackerScreen extends StatelessWidget {
               else
                 for (final row in rows)
                   Card(
-                    child: SwitchListTile(
+                    child: Column(
+                      children: [
+                        SwitchListTile(
                       title: Text(row.designation.title),
                       subtitle: Text(
                         [
@@ -96,9 +99,33 @@ class TrackerScreen extends StatelessWidget {
                           ],
                         ].join('\n'),
                       ),
-                      value: true,
-                      onChanged: (_) =>
-                          controller.setApplied(row.designation.id, false),
+                          value: true,
+                          onChanged: (_) => controller.setApplied(
+                              row.designation.id, false),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              final pay =
+                                  controller.paymentOf(row.designation.id);
+                              Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => AdmitScreen(
+                                  org: row.circular.org,
+                                  post: row.designation.title,
+                                  applyUrl: row.designation.applyUrl,
+                                  userId: pay?['userId']?.toString(),
+                                  password: pay?['password']?.toString(),
+                                ),
+                              ));
+                            },
+                            icon: const Icon(Icons.badge),
+                            label: const Text('অ্যাডমিট কার্ড'),
+                            style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(46)),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
             ],
