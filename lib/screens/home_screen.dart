@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.info_outline),
                   title: Text('Job Hub'),
-                  subtitle: Text('সংস্করণ ৪৩'),
+                  subtitle: Text('সংস্করণ ৪৪'),
                 ),
               ],
             ),
@@ -475,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
                   segments: const [
-                    ButtonSegment(value: 1, label: Text('সব সার্কুলার')),
+                    ButtonSegment(value: 1, label: Text('সব সার্কুলার (${bnNum(controller.circulars.length)}টি)')),
                     ButtonSegment(value: 0, label: Text('আপনার জন্য')),
                   ],
                   selected: {_tab},
