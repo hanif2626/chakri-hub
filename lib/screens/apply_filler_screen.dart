@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../app_controller.dart';
@@ -347,6 +348,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   }
 
   Future<void> _payStep1() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('pending_fee_keyword', _payKeyword);
     await SmsPaymentService.drainBodies();
     setState(() => _payStage = 'waitingPin');
     _startPayPolling();
