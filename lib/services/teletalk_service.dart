@@ -78,7 +78,9 @@ class TeletalkService {
     }
   }
 
-  Future<List<Circular>> _fetchAll({int maxPages = 10}) async {
+  // সার্ভার limit=100 চাইলেও পেজে ২০টি করে দেয়, তাই API-র count
+  // পর্যন্ত loop চালাতে হয়; 40 পেজ নিরাপত্তা cap (৮০০ পদ পর্যন্ত)।
+  Future<List<Circular>> _fetchAll({int maxPages = 40}) async {
     final byOrg = <String, List<Map<String, dynamic>>>{};
     var total = 0;
     var seen = 0;

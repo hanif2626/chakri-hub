@@ -510,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
                   segments: [
-                    ButtonSegment(value: 1, label: Text('সব সার্কুলার (${bnNum(c.circulars.length)}টি)')),
+                    ButtonSegment(value: 1, label: Text('সব সার্কুলার (${bnNum(c.circulars.fold<int>(0, (s, x) => s + x.designations.length))}টি পদ)')),
                     const ButtonSegment(value: 0, label: Text('আপনার জন্য')),
                     const ButtonSegment(value: 2, label: Text('সেভ করা')),
                   ],
