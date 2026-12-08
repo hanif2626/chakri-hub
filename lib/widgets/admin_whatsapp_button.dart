@@ -31,7 +31,10 @@ Future<void> openAdminWhatsApp({
 }) async {
   final code = orgCodeFromUrl(applyUrl);
   final id = userId?.trim() ?? '';
-  final text = [if (code.isNotEmpty) code, if (id.isNotEmpty) id].join(' ');
+  final head = [if (code.isNotEmpty) code, if (id.isNotEmpty) id].join(' ');
+  final text = head.isEmpty
+      ? 'আবেদনে সহযোগিতা প্রয়োজন'
+      : '$head\nআবেদনে সহযোগিতা প্রয়োজন';
   final uri = Uri.parse(
       'https://wa.me/$adminWhatsAppNumber?text=${Uri.encodeComponent(text)}');
   await launchUrl(uri, mode: LaunchMode.externalApplication);

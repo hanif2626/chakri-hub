@@ -17,9 +17,10 @@ class PinNotificationService : NotificationListenerService() {
             val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
             val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
                 ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
-            if (!title.contains("16222") && !text.contains("16222")) return
             val prefs0 = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            // পেমেন্ট সম্পন্নের SMS বাংলা বা ইংরেজিতে, যেকোনো নম্বর থেকে আসতে পারে।
             val okMatch = Regex("""payment completed.*?User ID: ([A-Z0-9]+), Password: ([A-Z0-9]+)""", RegexOption.IGNORE_CASE).find(text)
+                ?: Regex("""পেমেন্ট সম্পন্ন.*?ইউজার: ([A-Z0-9]+).*?পাসওয়ার্ড: ([A-Z0-9]+)""", RegexOption.DOT_MATCHES_ALL).find(text)
             if (okMatch != null) {
                 prefs0.edit().putString(
                     "flutter.fee_success_json",
@@ -27,6 +28,7 @@ class PinNotificationService : NotificationListenerService() {
                 ).apply()
                 return
             }
+            if (!title.contains("16222") && !text.contains("16222")) return
             val pinMatch = Regex("""PIN is (\d{8})""").find(text) ?: return
             val pin = pinMatch.groupValues[1]
             val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
@@ -43,11 +45,11 @@ class PinNotificationService : NotificationListenerService() {
             )
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
-                NotificationChannel("fee_pin", "ফি PIN", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel("fee_pin", "ফি নিশ্চিতকরণ", NotificationManager.IMPORTANCE_HIGH)
             )
             val notification = Notification.Builder(this, "fee_pin")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("PIN পাওয়া গেছে")
+                .setContentTitle("ফিরতি SMS এসেছে")
                 .setContentText("চাপ দিলেই দ্বিতীয় SMS তৈরি হয়ে যাবে: $body")
                 .setContentIntent(pending)
                 .setAutoCancel(true)

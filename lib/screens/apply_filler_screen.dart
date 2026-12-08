@@ -62,6 +62,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   bool _filling = false;
   bool _done = false;
   bool _formReady = false;
+  bool _isPreview = false;
+  bool _barHidden = false;
   int _filled = 0;
   int _total = 0;
   List<String> _unresolved = [];
@@ -104,6 +106,13 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
         'FilePick',
         onMessageReceived: _onFilePick,
       )
+      ..addJavaScriptChannel(
+        'FieldFocus',
+        onMessageReceived: (m) {
+          // হাতে পূরণ শুরু হলে নিচের বার লুকিয়ে জায়গা ছেড়ে দিই।
+          if (mounted && !_barHidden) setState(() => _barHidden = true);
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (p) {
@@ -121,6 +130,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             if (mounted) setState(() => _urlText = u);
             _web.runJavaScript(
               "(function(){var sw2=window.screen.width||window.innerWidth;var kids=document.body?document.body.children:[];var minL=1e9,maxR=0;for(var i=0;i<kids.length;i++){var r=kids[i].getBoundingClientRect();if(r.width>0){if(r.left<minL)minL=r.left;if(r.right>maxR)maxR=r.right;}}var cw=maxR-minL;if(cw<50)cw=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0);if(cw>50){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+Math.round(cw)+', initial-scale='+(sw2/cw)+', maximum-scale=3, user-scalable=yes';if(document.body)document.body.style.margin='0';}})();",
+            );
+            _web.runJavaScript(
+              "(function(){if(window.__jhFocusHook)return;window.__jhFocusHook=1;document.addEventListener('focusin',function(e){var t=e.target;if(!t||!t.tagName)return;var tag=t.tagName.toLowerCase();if(tag==='input'||tag==='select'||tag==='textarea'){try{FieldFocus.postMessage('focus');}catch(_){}var n=((t.name||'')+' '+(t.id||'')+' '+(t.placeholder||'')).toLowerCase();if(n.indexOf('captcha')>=0||n.indexOf('security')>=0){setTimeout(function(){t.scrollIntoView({block:'center'});},350);}}},true);})();",
             );
             _web.runJavaScript(
               "(function(){if(window.__jhFileHook)return;window.__jhFileHook=1;document.addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&(t.type||'').toLowerCase()==='file'){e.preventDefault();e.stopPropagation();window.__jhFileInput=t;FilePick.postMessage(JSON.stringify({name:t.name||'',id:t.id||''}));}},true);})();",
@@ -145,6 +157,11 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                 text = jsonDecode(text).toString();
               }
               if (mounted) {
+                setState(() => _isPreview =
+                    u.contains('preview') ||
+                        u.contains('appcopy') ||
+                        text.contains('Application Preview') ||
+                        text.contains("APPLICANT'S COPY"));
                 setState(() => _closedNotice =
                     text.contains('Previous Circulars') &&
                         !text.contains('Application Form'));
@@ -191,11 +208,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     if (platform is AndroidWebViewController) {
       platform.setUseWideViewPort(true);
       platform.setOnShowFileSelector((params) async {
-        final saved = widget.controller.documents
-            .where((d) =>
-                d.path.isNotEmpty &&
-                (d.type.contains('ছবি') || d.type.contains('স্বাক্ষর')))
-            .toList();
+        final saved = _savedDocs();
         if (saved.isNotEmpty && mounted) {
           final chosen = await showDialog<String>(
             context: context,
@@ -415,14 +428,21 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     } catch (_) {}
   }
 
+  /// সেভ করা ছবি/স্বাক্ষর — একই ধরন একবারই (সর্বশেষটা)।
+  List<DocumentEntry> _savedDocs() {
+    final byType = <String, DocumentEntry>{};
+    for (final d in widget.controller.documents) {
+      if (d.path.isEmpty) continue;
+      if (!d.type.contains('ছবি') && !d.type.contains('স্বাক্ষর')) continue;
+      byType[d.type] = d;
+    }
+    return byType.values.toList();
+  }
+
   Future<void> _onFilePick(JavaScriptMessage message) async {
     // WebView-র file chooser সাইটে ফাইলের নাম/ধরন ঠিকমতো পৌঁছে দেয় না,
     // তাই ছবি নিজে পড়ে সঠিক নাম ও image/jpeg ধরনসহ ইনপুটে বসাই।
-    final saved = widget.controller.documents
-        .where((d) =>
-            d.path.isNotEmpty &&
-            (d.type.contains('ছবি') || d.type.contains('স্বাক্ষর')))
-        .toList();
+    final saved = _savedDocs();
     String? path;
     if (saved.isNotEmpty && mounted) {
       final chosen = await showDialog<String>(
@@ -485,6 +505,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
 
   Future<void> _fill() async {
     if (_filling) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _web.runJavaScript(
+        "(function(){if(document.activeElement)document.activeElement.blur();})();");
     setState(() {
       _filling = true;
       _done = false;
@@ -616,31 +639,12 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   SizedBox(width: 10),
                   Expanded(
                       child: Text(
-                          'Messages-এই থাকুন। ফিরতি SMS-এ PIN এলে ওই থ্রেডেই YES PIN লিখে পাঠান। অ্যাপে ফিরে আসতে হবে না।')),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _pinController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'PIN (হাতে বসান)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                      onPressed: _payStep2, child: const Text('পাঠান')),
+                          'Messages-এই থাকুন। ফিরতি SMS-এর নির্দেশ অনুযায়ী ওই থ্রেডেই উত্তর পাঠান। অ্যাপে ফিরে আসতে হবে না।')),
                 ],
               ),
             ] else if (_payStage == 'confirm') ...[
               Text(
-                'PIN পাওয়া গেছে। ${_payAmount != null ? 'টাকা কাটবে: ৳$_payAmount। ' : ''}নিশ্চিত করে দ্বিতীয় SMS পাঠান।',
+                'ফিরতি SMS এসেছে। ${_payAmount != null ? 'টাকা কাটবে: ৳$_payAmount। ' : ''}নিশ্চিত করে দ্বিতীয় SMS পাঠান।',
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 8),
@@ -775,7 +779,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                 child: WebViewWidget(controller: _web),
               ),
             ),
-            if (_done && _unresolved.isNotEmpty)
+            if (_done && _unresolved.isNotEmpty && !_isPreview)
               Container(
                 constraints: const BoxConstraints(maxHeight: 140),
                 width: double.infinity,
@@ -794,9 +798,21 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   ),
                 ),
               ),
+            if (_barHidden && _payUserId == null && !_isPreview)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 10, bottom: 6),
+                  child: FloatingActionButton.small(
+                    onPressed: () => setState(() => _barHidden = false),
+                    tooltip: 'পূরণের বার দেখান',
+                    child: const Icon(Icons.expand_less),
+                  ),
+                ),
+              ),
             if (_payUserId != null) _paymentCard(theme),
             // ফিলার বার শুধু আবেদন ফর্ম এলে: বড় %, X/Y, পূরণ বোতাম।
-            if (_payUserId == null && (_formReady || _filling || _done))
+            if (_payUserId == null && !_isPreview && !_barHidden && (_formReady || _filling || _done))
               Material(
               color: theme.colorScheme.surface,
               elevation: 4,

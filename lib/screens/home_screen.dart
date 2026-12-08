@@ -168,7 +168,15 @@ class _HomeScreenState extends State<HomeScreen> {
   int _targetRank(Designation d) {
     final targets = widget.controller.defaultProfile.targets;
     final hay = '${d.titleBn} ${d.titleEn}'.toLowerCase();
+    // সাঁট-মুদ্রাক্ষরিক আলাদা দক্ষতা — কম্পিউটার অপারেটর টার্গেট
+    // থাকলেও এই পদ টার্গেটের সাথে মিলবে না।
+    final isSteno = hay.contains('সাঁট') ||
+        hay.contains('সাট-') ||
+        hay.contains('steno') ||
+        hay.contains('শীটলিপি') ||
+        hay.contains('সাঁটলিপি');
     for (var i = 0; i < targets.length; i++) {
+      if (isSteno && !targets[i].contains('সাঁট')) continue;
       final keywords = ApplicantProfile.targetKeywords[targets[i]] ??
           [targets[i].toLowerCase()];
       for (final k in keywords) {
@@ -218,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 6),
             for (final d in ordered.take(3))
               Text(
-                '${_targetRank(d) < 999 ? '★' : '•'} ${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}',
+                '${_targetRank(d) < 999 ? '★' : '•'} ${d.title}',
                 style: _targetRank(d) < 999
                     ? theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -310,7 +318,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    '${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}',
+                    '${d.title}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -371,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _shareCircular(Circular circular) async {
     final posts = circular.designations
-        .map((d) => '• ${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}')
+        .map((d) => '• ${d.title}')
         .join('\n');
     final text = '${circular.org}\n$posts'
         '${circular.deadline == null ? '' : '\nশেষ তারিখ: ${bnDate(circular.deadline)}'}'

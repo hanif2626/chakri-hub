@@ -106,7 +106,8 @@ List<_AppliedRow> _appliedRows(AppController controller) {
   return rows;
 }
 
-void _openAdmit(BuildContext context, _AppliedRow row) {
+void _openAdmit(BuildContext context, _AppliedRow row,
+    {bool appliedForm = false}) {
   Navigator.of(context).push(MaterialPageRoute(
     builder: (_) => AdmitScreen(
       org: row.org,
@@ -114,6 +115,7 @@ void _openAdmit(BuildContext context, _AppliedRow row) {
       applyUrl: row.applyUrl,
       userId: row.payment?['userId']?.toString(),
       password: row.payment?['password']?.toString(),
+      appliedForm: appliedForm,
     ),
   ));
 }
@@ -175,6 +177,9 @@ class _ApplicationsTab extends StatelessWidget {
                           if (row.payment?['password'] != null)
                             'Password: ${row.payment!['password']}',
                           if (row.manual) 'হাতে যোগ করা',
+                          row.payment?['paid'] == true
+                              ? 'Paid ✓ ফি দেওয়া হয়েছে'
+                              : 'Unpaid — ফি এখনো দেওয়া হয়নি, সময় থাকতে দিয়ে দিন।',
                         ].join('\n')),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
@@ -193,13 +198,51 @@ class _ApplicationsTab extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            FilledButton.icon(
-                              onPressed: () => _openAdmit(context, row),
-                              icon: const Icon(Icons.badge),
-                              label: const Text('অ্যাডমিট কার্ড'),
-                              style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(46)),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _openAdmit(context, row,
+                                        appliedForm: true),
+                                    icon: const Icon(Icons.description_outlined),
+                                    label: const Text('Applied Form'),
+                                    style: OutlinedButton.styleFrom(
+                                        minimumSize:
+                                            const Size.fromHeight(46)),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: () => _openAdmit(context, row),
+                                    icon: const Icon(Icons.badge),
+                                    label: const Text('অ্যাডমিট কার্ড'),
+                                    style: FilledButton.styleFrom(
+                                        minimumSize:
+                                            const Size.fromHeight(46)),
+                                  ),
+                                ),
+                              ],
                             ),
+                            if (row.payment?['paid'] != true) ...[
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                onPressed: () async {
+                                  if (row.manual) {
+                                    await controller
+                                        .markManualPaid(row.id);
+                                  } else {
+                                    await controller.savePayment(row.id, {
+                                      ...?row.payment,
+                                      'paid': true,
+                                    });
+                                  }
+                                },
+                                icon: const Icon(Icons.check_circle_outline),
+                                label:
+                                    const Text('পেমেন্ট হয়ে গেছে'),
+                              ),
+                            ],
                           ],
                         ),
                       ),

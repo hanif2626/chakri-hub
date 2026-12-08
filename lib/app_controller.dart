@@ -54,9 +54,36 @@ class AppController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('fee_success_json');
-      final designationId = prefs.getString('pending_fee_designation');
-      if (raw == null || designationId == null) return;
+      if (raw == null) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
+      var designationId = prefs.getString('pending_fee_designation');
+      // pending না থাকলে User ID মিলিয়ে খুঁজি (হাতে ফি দিলেও কাজ করবে)।
+      if (designationId == null || !payments.containsKey(designationId)) {
+        for (final e in payments.entries) {
+          if (e.value['userId']?.toString() == data['userId']?.toString()) {
+            designationId = e.key;
+            break;
+          }
+        }
+      }
+      if (designationId == null) {
+        // হাতে যোগ করা আবেদনের সাথে মিললে সেটাই Paid হবে।
+        var changed = false;
+        manualApplications = [
+          for (final m in manualApplications)
+            if (m['userId']?.toString() == data['userId']?.toString())
+              (changed = true,
+                  {...m, 'password': data['password'], 'paid': true}).$2
+            else
+              m,
+        ];
+        if (changed) {
+          await store.saveManualApplications(manualApplications);
+          notifyListeners();
+          await prefs.remove('fee_success_json');
+        }
+        return;
+      }
       final existing = payments[designationId] ?? {};
       await savePayment(designationId, {
         ...existing,
@@ -156,6 +183,15 @@ class AppController extends ChangeNotifier {
 
   Future<void> addManualApplication(Map<String, dynamic> item) async {
     manualApplications = [...manualApplications, item];
+    await store.saveManualApplications(manualApplications);
+    notifyListeners();
+  }
+
+  Future<void> markManualPaid(String id) async {
+    manualApplications = [
+      for (final m in manualApplications)
+        if (m['id'] == id) {...m, 'paid': true} else m,
+    ];
     await store.saveManualApplications(manualApplications);
     notifyListeners();
   }

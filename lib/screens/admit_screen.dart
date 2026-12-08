@@ -15,6 +15,9 @@ class AdmitScreen extends StatefulWidget {
   final String applyUrl;
   final String? userId;
   final String? password;
+
+  /// true হলে অ্যাডমিটের বদলে Applied Form (Applicant's Copy) পেজ।
+  final bool appliedForm;
   const AdmitScreen({
     super.key,
     required this.org,
@@ -22,6 +25,7 @@ class AdmitScreen extends StatefulWidget {
     required this.applyUrl,
     this.userId,
     this.password,
+    this.appliedForm = false,
   });
 
   @override
@@ -36,7 +40,9 @@ class _AdmitScreenState extends State<AdmitScreen> {
   String get _admitUrl {
     final uri = Uri.tryParse(widget.applyUrl);
     if (uri == null || uri.host.isEmpty) return widget.applyUrl;
-    return 'https://${uri.host}/admitcard/';
+    return widget.appliedForm
+        ? 'https://${uri.host}/appcopy/'
+        : 'https://${uri.host}/admitcard/';
   }
 
   @override
@@ -118,7 +124,7 @@ class _AdmitScreenState extends State<AdmitScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('অ্যাডমিট কার্ড'),
+        title: Text(widget.appliedForm ? 'Applied Form' : 'অ্যাডমিট কার্ড'),
         actions: [
           if (_pdfPath != null)
             IconButton(
@@ -138,7 +144,9 @@ class _AdmitScreenState extends State<AdmitScreen> {
               subtitle: Text([
                 if (widget.userId != null) 'User ID: ${widget.userId}',
                 if (widget.password != null) 'Password: ${widget.password}',
-                'User ID/Password ঘরে বসানো হয়েছে, Submit চাপলেই অ্যাডমিট আসবে।',
+                widget.appliedForm
+                    ? 'User ID/Password ঘরে বসানো হয়েছে, Submit চাপলেই আবেদনের কপি আসবে।'
+                    : 'User ID/Password ঘরে বসানো হয়েছে, Submit চাপলেই অ্যাডমিট আসবে।',
               ].join('\n')),
             ),
           ),

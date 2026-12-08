@@ -99,16 +99,20 @@ class SmsPaymentService {
     return (pin: pin.group(1)!, amount: amount?.group(1));
   }
 
-  /// সফল পেমেন্টের SMS থেকে User ID ও Password।
+  /// সফল পেমেন্টের SMS থেকে User ID ও Password (ইংরেজি ও বাংলা দুটোই)।
   static ({String userId, String password})? parseSuccessSms(String body) {
-    if (!body.toLowerCase().contains('payment completed') &&
-        !body.toLowerCase().contains('congrats')) {
+    final lower = body.toLowerCase();
+    if (!lower.contains('payment completed') &&
+        !lower.contains('congrats') &&
+        !body.contains('পেমেন্ট সম্পন্ন')) {
       return null;
     }
     final id = RegExp(r'User ID:\s*([A-Z0-9]{6,10})', caseSensitive: false)
-        .firstMatch(body);
+            .firstMatch(body) ??
+        RegExp(r'ইউজার:\s*([A-Z0-9]{6,10})').firstMatch(body);
     final pw = RegExp(r'Password:\s*([A-Z0-9]{6,12})', caseSensitive: false)
-        .firstMatch(body);
+            .firstMatch(body) ??
+        RegExp(r'পাসওয়ার্ড:\s*([A-Z0-9]{6,12})').firstMatch(body);
     if (id == null || pw == null) return null;
     return (userId: id.group(1)!.toUpperCase(), password: pw.group(1)!);
   }
