@@ -10,6 +10,7 @@ import 'screens/designation_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/pdf_screen.dart';
 import 'screens/profile_screens.dart';
 import 'screens/tracker_screen.dart';
 import 'screens/update_screen.dart';
@@ -157,25 +158,50 @@ class _RootScreenState extends State<RootScreen> {
   void _onNotificationTap() =>
       _handleNotificationPayload(NotificationService.tappedPayload.value);
 
-  /// নোটিফিকেশনে চাপ দিলে সেই সার্কুলারের পদ-তালিকায় যায়;
-  /// সার্কুলারটি না পেলে হোমের সার্কুলার তালিকায় থাকে।
+  /// নোটিফিকেশনে চাপ দিলে সরাসরি সেই সার্কুলারের PDF খোলে
+  /// (অ্যাপের ভেতরের viewer-এ); PDF না পেলে পদ-তালিকায় যায়,
+  /// সার্কুলারটাই না পেলে হোমের সার্কুলার তালিকায় থাকে।
   void _handleNotificationPayload(String? payload) {
     if (payload == null || !mounted) return;
     if (payload.startsWith('circular:')) {
       final id = payload.substring('circular:'.length);
-      for (final circular in _controller.circulars) {
-        if (circular.id == id) {
-          navigatorKey.currentState?.push(
-            MaterialPageRoute(
-              builder: (_) => DesignationScreen(
-                controller: _controller,
-                circular: circular,
-              ),
-            ),
-          );
-          return;
+      // অ্যাপ সদ্য চালু হলে সার্কুলার লোড হতে একটু সময় লাগতে পারে।
+      Future<void> open() async {
+        for (var attempt = 0; attempt < 4; attempt++) {
+          for (final circular in _controller.circulars) {
+            if (circular.id != id) continue;
+            String? url;
+            for (final d in circular.designations) {
+              url = await _controller.teletalk
+                  .fetchAdvertisementUrl(d.primaryId);
+              if (url != null) break;
+            }
+            if (!mounted) return;
+            if (url != null && url.toLowerCase().contains('.pdf')) {
+              navigatorKey.currentState?.push(
+                MaterialPageRoute(
+                  builder: (_) => PdfScreen(title: circular.org, url: url!),
+                ),
+              );
+            } else {
+              navigatorKey.currentState?.push(
+                MaterialPageRoute(
+                  builder: (_) => DesignationScreen(
+                    controller: _controller,
+                    circular: circular,
+                  ),
+                ),
+              );
+            }
+            return;
+          }
+          await Future.delayed(const Duration(seconds: 2));
         }
+        if (mounted) setState(() => _index = 0);
       }
+
+      open();
+      return;
     }
     setState(() => _index = 0);
   }
