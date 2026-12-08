@@ -20,13 +20,33 @@ class ApplyFillerScreen extends StatefulWidget {
   final Circular circular;
   final Designation designation;
   final String url;
+
+  /// সার্কুলার কার্ড থেকে এলে পদ নিজে বাছা হবে না — posts.php-তে
+  /// ব্যবহারকারী নিজে পদ বেছে Next দেবেন। পদের কার্ড থেকে এলে
+  /// ওই পদ নিজে থেকে বেছে দেওয়া হবে (নিশ্চিত মিল পেলে)।
+  final bool autoSelectPost;
   const ApplyFillerScreen({
     super.key,
     required this.controller,
     required this.circular,
     required this.designation,
     required this.url,
+    this.autoSelectPost = true,
   });
+
+  /// প্রতিষ্ঠানের সাইট থেকে সরাসরি পদ বাছার পেজের ঠিকানা।
+  static String postsUrl(Circular circular, [Designation? d]) {
+    final src = (d ?? (circular.designations.isNotEmpty
+            ? circular.designations.first
+            : null))
+        ?.applyUrl
+        .trim();
+    final uri = src == null ? null : Uri.tryParse(src);
+    if (uri != null && uri.host.isNotEmpty) {
+      return '${uri.scheme}://${uri.host}/posts.php';
+    }
+    return d?.detailsUrl ?? '';
+  }
 
   @override
   State<ApplyFillerScreen> createState() => _ApplyFillerScreenState();
@@ -46,6 +66,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   // Teletalk ধাপ অটো-এগিয়ে নেওয়া: পদ tick + premium-এ No।
   // মিল না পেলে হাতে বাছার সুযোগই থাকে; বারবার চেষ্টা আটকাতে সীমা আছে।
   int _autoPostAttempts = 0;
+  Designation? _resolvedDesignation;
+  Designation get _designation => _resolvedDesignation ?? widget.designation;
   int _autoPremiumAttempts = 0;
   int _autoFormLinkAttempts = 0;
   String? _autoNote;
@@ -125,21 +147,30 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               }
               final parsed = SmsPaymentService.parseApplicantCopy(text);
               if (parsed != null && mounted && _payStage != 'paid') {
+                // কোন পদে আবেদন হলো পেজের লেখা থেকে মিলিয়ে নিই,
+                // যাতে ট্র্যাকারে ঠিক পদটাই বসে।
+                for (final d in widget.circular.designations) {
+                  if ((d.titleEn.isNotEmpty && text.contains(d.titleEn)) ||
+                      (d.titleBn.isNotEmpty && text.contains(d.titleBn))) {
+                    _resolvedDesignation = d;
+                    break;
+                  }
+                }
                 setState(() {
                   _payUserId = parsed.userId;
                   _payKeyword = parsed.keyword;
                   _payDeadline = parsed.deadline;
                 });
-                await widget.controller.savePayment(widget.designation.id, {
+                await widget.controller.savePayment(_designation.id, {
                   'userId': parsed.userId,
                   'keyword': parsed.keyword,
                   'feeDeadline': parsed.deadline,
                   'paid': false,
                   'org': widget.circular.org,
-                  'post': widget.designation.title,
-                  'applyUrl': widget.designation.applyUrl,
+                  'post': _designation.title,
+                  'applyUrl': _designation.applyUrl,
                 });
-                await widget.controller.setApplied(widget.designation.id, true);
+                await widget.controller.setApplied(_designation.id, true);
               }
             } catch (_) {}
           },
@@ -230,10 +261,12 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
         _autoFormLinkAttempts >= 1) {
       return;
     }
-    final targets = jsonEncode([
-      widget.designation.titleEn,
-      widget.designation.titleBn,
-    ].where((s) => s.trim().isNotEmpty).toList());
+    final targets = jsonEncode(widget.autoSelectPost
+        ? [
+            widget.designation.titleEn,
+            widget.designation.titleBn,
+          ].where((s) => s.trim().isNotEmpty).toList()
+        : <String>[]);
     final script = '''
 (function(){
   var targets = $targets;
@@ -275,7 +308,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     return 'none';
   }
   // পদ বাছার ধাপ: checkbox-গুলোর label-এর সাথে পদের নাম মেলানো।
-  var boxes = document.querySelectorAll('input[type=checkbox]');
+  var boxes = document.querySelectorAll('input[type=checkbox],input[type=radio]');
   if (boxes.length > 0 && targets.length > 0) {
     var nts = targets.map(norm).filter(function(s){return s.length >= 3;});
     var best = null, bestScore = 0, tie = false;
@@ -302,8 +335,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
       best.dispatchEvent(new Event('change',{bubbles:true}));
       return clickNext() ? 'post' : 'post-nonnext';
     }
-    // checkbox আছে কিন্তু নিশ্চিত মিল নেই — হাতে বাছতে দাও।
-    if (location.pathname.indexOf('posts') >= 0) return 'nomatch';
+    // checkbox/radio আছে কিন্তু নিশ্চিত মিল নেই — হাতে বাছতে দাও।
+    if (location.pathname.indexOf('posts') >= 0) return targets.length ? 'nomatch' : 'manual';
     return 'none';
   }
   // শুরুর পেজ: Application Form লিংকে ঢোকা।
@@ -332,6 +365,10 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             break;
           case 'formlink':
             _autoFormLinkAttempts++;
+            break;
+          case 'manual':
+            _autoPostAttempts = 2;
+            _autoNote = 'পদ বেছে Next চাপুন — তারপর ফর্ম নিজে থেকে পূরণ হবে।';
             break;
           case 'nomatch':
             _autoPostAttempts = 2;
@@ -473,17 +510,17 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             _payPassword = ok.password;
             _payStage = 'paid';
           });
-          await widget.controller.savePayment(widget.designation.id, {
+          await widget.controller.savePayment(_designation.id, {
             'userId': ok.userId,
             'password': ok.password,
             'keyword': _payKeyword,
             'feeDeadline': _payDeadline,
             'paid': true,
             'org': widget.circular.org,
-            'post': widget.designation.title,
-            'applyUrl': widget.designation.applyUrl,
+            'post': _designation.title,
+            'applyUrl': _designation.applyUrl,
           });
-          await widget.controller.setApplied(widget.designation.id, true);
+          await widget.controller.setApplied(_designation.id, true);
         }
       }
     });
@@ -492,7 +529,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   Future<void> _payStep1() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('pending_fee_keyword', _payKeyword);
-    await prefs.setString('pending_fee_designation', widget.designation.id);
+    await prefs.setString('pending_fee_designation', _designation.id);
     await SmsPaymentService.drainBodies();
     setState(() => _payStage = 'waitingPin');
     _startPayPolling();
@@ -605,7 +642,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             if (_payStage != 'paid') ...[
               const SizedBox(height: 10),
               AdminWhatsAppButton(
-                applyUrl: widget.designation.applyUrl,
+                applyUrl: _designation.applyUrl,
                 userId: _payUserId,
               ),
             ],
@@ -615,12 +652,6 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     );
   }
 
-  Future<void> _openInChrome() async {
-    final uri = Uri.tryParse(_urlText.isNotEmpty ? _urlText : widget.url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
 
   String get _hostPath {
     final uri = Uri.tryParse(_urlText);
@@ -679,12 +710,9 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   ),
                   PopupMenuButton<String>(
                     onSelected: (v) {
-                      if (v == 'chrome') _openInChrome();
                       if (v == 'reload') _web.reload();
                     },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(
-                          value: 'chrome', child: Text('Chrome-এ খুলুন')),
                       PopupMenuItem(value: 'reload', child: Text('রিলোড')),
                     ],
                   ),

@@ -10,7 +10,7 @@ import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 import '../services/teletalk_service.dart';
 import '../services/theme_settings.dart';
-import 'designation_screen.dart';
+import 'apply_filler_screen.dart';
 import 'pdf_screen.dart';
 
 /// AdMob banner (এখন Google-এর টেস্ট বিজ্ঞাপন; আসল ID পরে বসবে)।
@@ -216,9 +216,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: FilledButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => DesignationScreen(
+                        builder: (_) => ApplyFillerScreen(
                           controller: widget.controller,
                           circular: circular,
+                          designation: circular.designations.first,
+                          url: ApplyFillerScreen.postsUrl(circular),
+                          autoSelectPost: false,
                         ),
                       ),
                     ),
@@ -310,10 +313,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: FilledButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => ApplyGuideScreen(
+                        builder: (_) => ApplyFillerScreen(
                           controller: widget.controller,
                           circular: circular,
                           designation: d,
+                          url: ApplyFillerScreen.postsUrl(circular, d),
                         ),
                       ),
                     ),
@@ -400,9 +404,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.of(sheetContext).pop();
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => DesignationScreen(
+                            builder: (_) => ApplyFillerScreen(
                               controller: c,
                               circular: circular,
+                              designation: circular.designations.first,
+                              url: ApplyFillerScreen.postsUrl(circular),
+                              autoSelectPost: false,
                             ),
                           ),
                         );

@@ -7,7 +7,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'app_controller.dart';
-import 'screens/designation_screen.dart';
+import 'screens/apply_filler_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -141,10 +141,13 @@ class _RootScreenState extends State<RootScreen> {
         if (circular.id == id) {
           navigatorKey.currentState?.push(
             MaterialPageRoute(
-              builder: (_) => DesignationScreen(
-                controller: _controller,
-                circular: circular,
-              ),
+              builder: (_) => ApplyFillerScreen(
+                  controller: _controller,
+                  circular: circular,
+                  designation: circular.designations.first,
+                  url: ApplyFillerScreen.postsUrl(circular),
+                  autoSelectPost: false,
+                ),
             ),
           );
           return;
@@ -194,10 +197,13 @@ class _RootScreenState extends State<RootScreen> {
             } else {
               navigatorKey.currentState?.push(
                 MaterialPageRoute(
-                  builder: (_) => DesignationScreen(
-                    controller: _controller,
-                    circular: circular,
-                  ),
+                  builder: (_) => ApplyFillerScreen(
+                  controller: _controller,
+                  circular: circular,
+                  designation: circular.designations.first,
+                  url: ApplyFillerScreen.postsUrl(circular),
+                  autoSelectPost: false,
+                ),
                 ),
               );
             }
