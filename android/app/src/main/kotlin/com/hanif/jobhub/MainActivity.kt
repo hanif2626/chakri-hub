@@ -29,6 +29,8 @@ class MainActivity : FlutterActivity() {
                 if (call.method == "installApk") {
                     val path = call.argument<String>("path")
                     result.success(path != null && installApk(path))
+                } else if (call.method == "getVersionCode") {
+                    result.success(installedVersionCode())
                 } else {
                     result.notImplemented()
                 }
@@ -137,6 +139,23 @@ class MainActivity : FlutterActivity() {
             }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    /// ফোনে ইনস্টল করা এই অ্যাপের আসল versionCode (pubspec-এর +নম্বর)।
+    /// আপডেট চেক এটাই ব্যবহার করে, যাতে সর্বশেষ সংস্করণ ইনস্টল থাকলে
+    /// আপডেট পেজ আর না আসে।
+    private fun installedVersionCode(): Long {
+        return try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (_: Exception) {
+            0L
         }
     }
 

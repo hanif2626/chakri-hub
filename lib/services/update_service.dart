@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -10,7 +11,7 @@ const appVersion = '1.2.0';
 /// এই build-এর release নম্বর (GitHub release tag v27 = 27)।
 /// প্রতিটি নতুন build-এ এই নম্বর ও pubspec-এর +নম্বর একসাথে বাড়াতে হবে,
 /// নাহলে আপডেট পেজ বারবার আসবে।
-const appRelease = 73;
+const appRelease = 74;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =
@@ -41,18 +42,38 @@ class DownloadProgress {
 }
 
 class UpdateService {
+  static const _channel = MethodChannel('jobhub/install');
+
+  /// ফোনে ইনস্টল করা আসল versionCode। পড়া না গেলে 0।
+  Future<int> _installedVersionCode() async {
+    try {
+      final v = await _channel.invokeMethod<num>('getVersionCode');
+      return v?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// নতুন সংস্করণ আছে কিনা দেখে। যেকোনো ব্যর্থতায় null — অ্যাপ আটকায় না।
   Future<UpdateInfo?> checkForUpdate() async {
     try {
+      // বর্তমান সংস্করণ = কোডের appRelease ও ফোনে ইনস্টল করা
+      // versionCode-এর মধ্যে বড়টা। বাইরে থেকে (Chrome দিয়ে) সর্বশেষ
+      // APK ইনস্টল করা থাকলে তার versionCode-ই সর্বশেষ tag-এর সমান,
+      // তাই আপডেট পেজ আর আসবে না — appRelease বসাতে ভুল হলেও নয়।
+      final installed = await _installedVersionCode();
+      final current = installed > appRelease ? installed : appRelease;
       final res = await http.get(Uri.parse(updateCheckUrl), headers: {
         'accept': 'application/vnd.github+json',
         'user-agent': 'JobHub/$appVersion',
+        // পুরনো ক্যাশ করা উত্তর যাতে না আসে।
+        'cache-control': 'no-cache',
       }).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       final m = Map<String, dynamic>.from(jsonDecode(res.body) as Map);
       final tag = (m['tag_name'] ?? '').toString().replaceFirst('v', '');
       final tagNum = int.tryParse(tag);
-      if (tagNum == null || tagNum <= appRelease) return null;
+      if (tagNum == null || tagNum <= current) return null;
       final assets = (m['assets'] as List?) ?? const [];
       for (final a in assets) {
         final asset = Map<String, dynamic>.from(a as Map);
