@@ -88,8 +88,10 @@ class _CropScreenState extends State<CropScreen> {
       final jpg = img.encodeJpg(canvas, quality: 92);
       final dir = await getApplicationDocumentsDirectory();
       final name = widget.isSignature ? 'signature' : 'photo';
+      // প্রতিবার নতুন নাম, নাহলে একই পাথে পুরনো ছবি ক্যাশ থেকে দেখায়।
+      final stamp = DateTime.now().millisecondsSinceEpoch;
       final file = File(
-          '${dir.path}/${name}_${_outW}x$_outH.jpg');
+          '${dir.path}/${name}_${_outW}x$_outH}_$stamp.jpg');
       await file.writeAsBytes(jpg, flush: true);
       if (mounted) Navigator.of(context).pop(file.path);
     } catch (e) {

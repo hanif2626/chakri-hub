@@ -11,6 +11,13 @@ import '../services/autofill_status_service.dart';
 
 const teletalkGreen = Color(0xFF009444);
 
+String? _photoPath(AppController controller) {
+  for (final d in controller.documents.reversed) {
+    if (d.type.contains('ছবি') && d.path.isNotEmpty) return d.path;
+  }
+  return null;
+}
+
 class ProfileListScreen extends StatelessWidget {
   final AppController controller;
   const ProfileListScreen({super.key, required this.controller});
@@ -93,9 +100,14 @@ class ProfileListScreen extends StatelessWidget {
             for (final p in controller.profiles)
               Card(
                 child: ListTile(
-                  leading: const CircleAvatar(
+                  leading: CircleAvatar(
                     backgroundColor: teletalkGreen,
-                    child: Icon(Icons.person, color: Colors.white),
+                    backgroundImage: _photoPath(controller) != null
+                        ? FileImage(File(_photoPath(controller)!))
+                        : null,
+                    child: _photoPath(controller) == null
+                        ? const Icon(Icons.person, color: Colors.white)
+                        : null,
                   ),
                   title: Text(p.profileName),
                   subtitle: Text(
@@ -188,7 +200,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }
 
   DocumentEntry? _docOf(String typePart) {
-    for (final d in widget.controller.documents) {
+    // সর্বশেষ যোগ করা ছবি/স্বাক্ষরটাই দেখাবে।
+    for (final d in widget.controller.documents.reversed) {
       if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
     }
     return null;
@@ -217,7 +230,24 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       name: cropped.split('/').last,
       path: cropped,
     ));
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    final isSign = type.contains('স্বাক্ষর');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle, color: Colors.white),
+            const SizedBox(width: 10),
+            Text(isSign
+                ? 'স্বাক্ষর যোগ হয়েছে ✅'
+                : 'ছবি যোগ হয়েছে ✅'),
+          ],
+        ),
+        backgroundColor: teletalkGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Widget _photoSignSection() {
@@ -225,32 +255,84 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final sign = _docOf('স্বাক্ষর');
     return _section('ছবি ও স্বাক্ষর', [
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 30,
-            backgroundImage:
-                photo != null ? FileImage(File(photo.path)) : null,
-            child: photo == null ? const Icon(Icons.person, size: 30) : null,
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: teletalkGreen, width: 3),
+            ),
+            child: CircleAvatar(
+              radius: 42,
+              backgroundColor: const Color(0xFFE8F5E9),
+              backgroundImage:
+                  photo != null ? FileImage(File(photo.path)) : null,
+              child: photo == null
+                  ? const Icon(Icons.person, size: 44, color: teletalkGreen)
+                  : null,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(photo == null ? 'ছবি সেভ করা নেই' : 'ছবি সেভ করা আছে'),
-                Text(sign == null ? 'স্বাক্ষর সেভ করা নেই' : 'স্বাক্ষর সেভ করা আছে'),
+                Row(
+                  children: [
+                    Icon(
+                      photo == null
+                          ? Icons.info_outline
+                          : Icons.check_circle,
+                      size: 18,
+                      color: photo == null ? Colors.orange : teletalkGreen,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      photo == null ? 'ছবি যোগ করা হয়নি' : 'ছবি যোগ করা আছে',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (sign != null)
+                  Container(
+                    height: 44,
+                    width: 150,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(8),
+                      color: Colors.white,
+                    ),
+                    child: Image.file(File(sign.path), fit: BoxFit.contain),
+                  ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      sign == null ? Icons.info_outline : Icons.check_circle,
+                      size: 18,
+                      color: sign == null ? Colors.orange : teletalkGreen,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(sign == null
+                        ? 'স্বাক্ষর যোগ করা হয়নি'
+                        : 'স্বাক্ষর যোগ করা আছে'),
+                  ],
+                ),
               ],
             ),
           ),
         ],
       ),
+      const SizedBox(height: 10),
       Row(
         children: [
           Expanded(
             child: OutlinedButton.icon(
               onPressed: () => _pickDoc('ছবি (Photo)'),
               icon: const Icon(Icons.photo_camera),
-              label: const Text('ছবি সেভ করুন'),
+              label: Text(photo == null ? 'ছবি যোগ করুন' : 'ছবি বদলান'),
             ),
           ),
           const SizedBox(width: 10),
@@ -258,7 +340,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             child: OutlinedButton.icon(
               onPressed: () => _pickDoc('স্বাক্ষর (Signature)'),
               icon: const Icon(Icons.draw),
-              label: const Text('স্বাক্ষর সেভ করুন'),
+              label: Text(sign == null ? 'স্বাক্ষর যোগ করুন' : 'স্বাক্ষর বদলান'),
             ),
           ),
         ],

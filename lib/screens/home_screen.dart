@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   DocumentEntry? _docOf(String typePart) {
-    for (final d in widget.controller.documents) {
+    for (final d in widget.controller.documents.reversed) {
       if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
     }
     return null;
@@ -536,16 +536,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircleAvatar(
-                          radius: 30,
-                          backgroundColor: Colors.white24,
-                          backgroundImage: _docOf('ছবি') != null
-                              ? FileImage(File(_docOf('ছবি')!.path))
-                              : null,
-                          child: _docOf('ছবি') == null
-                              ? const Icon(Icons.person,
-                                  color: Colors.white, size: 32)
-                              : null,
+                        ListenableBuilder(
+                          listenable: widget.controller,
+                          builder: (context, _) {
+                            final photo = _docOf('ছবি');
+                            return CircleAvatar(
+                              radius: 30,
+                              backgroundColor: Colors.white24,
+                              backgroundImage: photo != null
+                                  ? FileImage(File(photo.path))
+                                  : null,
+                              child: photo == null
+                                  ? const Icon(Icons.person,
+                                      color: Colors.white, size: 32)
+                                  : null,
+                            );
+                          },
                         ),
                         const SizedBox(width: 12),
                         Expanded(
