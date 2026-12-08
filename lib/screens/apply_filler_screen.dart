@@ -11,6 +11,7 @@ import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/filler_script.dart';
 import '../services/sms_payment_service.dart';
+import '../widgets/admin_whatsapp_button.dart';
 
 /// Chrome-এর মতো full-screen ইন-অ্যাপ ব্রাউজার + ধাপে ধাপে ফর্ম ফিলার।
 /// Submit ব্যবহারকারী নিজে করেন; CAPTCHA-তে হাত দেওয়া হয় না।
@@ -601,6 +602,14 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                           'দ্বিতীয় SMS পাঠানো হয়েছে। ফিরতি SMS এলে User ID ও Password ট্র্যাকারে বসান।')),
                 ],
               ),
+            if (_payStage != 'paid') ...[
+              const SizedBox(height: 10),
+              AdminWhatsAppButton(
+                org: widget.circular.org,
+                post: widget.designation.title,
+                userId: _payUserId,
+              ),
+            ],
           ],
         ),
       ),
