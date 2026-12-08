@@ -91,23 +91,44 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 1; // 1 = সব সার্কুলার (প্রথমে), 0 = আপনার জন্য
   String _query = '';
 
-  List<Circular> _visible() {
+  List<Circular> _base() {
     final c = widget.controller;
-    final base = _tab == 0
+    return _tab == 0
         ? TeletalkService.personalized(c.circulars, c.defaultProfile)
         : _tab == 2
             ? c.circulars.where((x) => c.isSavedCircular(x.id)).toList()
             : c.circulars;
-    if (_query.trim().isEmpty) return base;
-    final q = _query.trim().toLowerCase();
-    return base.where((circular) {
-      final hay = [
-        circular.orgName,
-        circular.orgNameBn,
-        ...circular.designations.map((d) => '${d.titleBn} ${d.titleEn}'),
-      ].join(' ').toLowerCase();
-      return hay.contains(q);
-    }).toList();
+  }
+
+  /// সার্চ মেলানোর জন্য লেখা স্বাভাবিক করা (য়-এর দুই রূপ এক করা)।
+  String _norm(String s) =>
+      s.toLowerCase().replaceAll('য়', 'য়').replaceAll('ড়', 'ড়');
+
+  bool get _searching => _query.trim().isNotEmpty;
+
+  /// পদে মিলে যাওয়া ফল: প্রতিটা পদ আলাদা কার্ডে আসবে।
+  List<(Circular, Designation)> _postMatches() {
+    if (!_searching) return const [];
+    final q = _norm(_query.trim());
+    final out = <(Circular, Designation)>[];
+    for (final circular in _base()) {
+      for (final d in circular.designations) {
+        if (_norm('${d.titleBn} ${d.titleEn}').contains(q)) {
+          out.add((circular, d));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// প্রতিষ্ঠানে মিলে যাওয়া ফল: আগের প্রতিষ্ঠান-কার্ডে আসবে।
+  List<Circular> _orgMatches() {
+    if (!_searching) return _base();
+    final q = _norm(_query.trim());
+    return _base()
+        .where((circular) =>
+            _norm('${circular.orgName} ${circular.orgNameBn}').contains(q))
+        .toList();
   }
 
   DocumentEntry? _docOf(String typePart) {
@@ -233,6 +254,80 @@ class _HomeScreenState extends State<HomeScreen> {
                   tooltip: 'শেয়ার করুন',
                   icon: const Icon(Icons.share),
                   onPressed: () => _shareCircular(circular),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// সার্চে পদ মিললে পদের নিজের কার্ড: পদ বড় করে উপরে,
+  /// Apply চাপলে ওই পদ বেছে সরাসরি ফর্মে (v54 অটো-বাছাই)।
+  Widget _postCard(Circular circular, Designation d) {
+    final theme = Theme.of(context);
+    final days = circular.daysLeft;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (days != null)
+                  Chip(
+                    label: Text(
+                      days < 0 ? 'সময় শেষ' : 'আর ${bnNum(days)} দিন',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+            if (d.titleEn.isNotEmpty && d.titleEn != d.title)
+              Text(d.titleEn, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(circular.org, style: theme.textTheme.bodyMedium),
+            if (circular.deadline != null)
+              Text(
+                'শেষ তারিখ: ${bnDate(circular.deadline)}',
+                style: theme.textTheme.bodySmall,
+              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ApplyGuideScreen(
+                          controller: widget.controller,
+                          circular: circular,
+                          designation: d,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.send),
+                    label: const Text('Apply'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openPdf(circular),
+                    icon: const Icon(Icons.picture_as_pdf),
+                    label: const Text('Circular PDF'),
+                  ),
                 ),
               ],
             ),
@@ -404,7 +499,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final profile = c.defaultProfile;
-    final visible = _visible();
+    final postMatches = _postMatches();
+    final orgMatches = _orgMatches();
+    final visibleEmpty = postMatches.isEmpty && orgMatches.isEmpty;
     final personalizedCount =
         TeletalkService.personalized(c.circulars, c.defaultProfile).length;
     return Scaffold(
@@ -530,7 +627,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: c.circularsLoading && c.circulars.isEmpty
                 ? const Center(child: CircularProgressIndicator())
-                : visible.isEmpty
+                : visibleEmpty
                 ? Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
@@ -556,9 +653,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : RefreshIndicator(
                     onRefresh: c.refreshCirculars,
-                    child: ListView.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (_, i) => _circularCard(visible[i]),
+                    child: ListView(
+                      children: [
+                        // পদে মিললে পদ-কার্ড আগে, প্রতিষ্ঠানে মিললে
+                        // প্রতিষ্ঠান-কার্ড; দুটোতেই মিললে দুটোই।
+                        if (_searching && postMatches.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                            child: Text(
+                              'পদ অনুযায়ী ফল (${bnNum(postMatches.length)}টি)',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          for (final (circular, d) in postMatches)
+                            _postCard(circular, d),
+                        ],
+                        if (_searching &&
+                            postMatches.isNotEmpty &&
+                            orgMatches.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                            child: Text(
+                              'প্রতিষ্ঠান অনুযায়ী ফল (${bnNum(orgMatches.length)}টি)',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        for (final circular in orgMatches)
+                          _circularCard(circular),
+                      ],
                     ),
                   ),
           ),
