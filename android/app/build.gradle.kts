@@ -77,12 +77,12 @@ flutter {
 // This task regenerates every density (plus the adaptive-icon foreground)
 // from that image before each build.
 val generateLauncherIcons by tasks.registering {
-    val b64File = project.layout.projectDirectory.file("launcher_icon.b64")
-    val resDir = project.layout.projectDirectory.dir("src/main/res")
+    val b64File = project.file("launcher_icon.b64")
+    val resDir = project.file("src/main/res")
     inputs.file(b64File)
     doLast {
         val bytes = java.util.Base64.getMimeDecoder()
-            .decode(b64File.asFile.readText())
+            .decode(b64File.readText())
         val master = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
         fun scaled(size: Int, insetFraction: Double): java.awt.image.BufferedImage {
             val canvas = java.awt.image.BufferedImage(
@@ -100,7 +100,7 @@ val generateLauncherIcons by tasks.registering {
             "mdpi" to 48, "hdpi" to 72, "xhdpi" to 96,
             "xxhdpi" to 144, "xxxhdpi" to 192)
         for ((density, px) in densities) {
-            val dir = resDir.dir("mipmap-$density").asFile
+            val dir = java.io.File(resDir, "mipmap-$density")
             dir.mkdirs()
             javax.imageio.ImageIO.write(scaled(px, 1.0), "png",
                 java.io.File(dir, "ic_launcher.png"))
