@@ -72,3 +72,11 @@ flutter {
     source = "../.."
 }
 
+
+// Launcher icon: source image stored as base64 text (launcher_icon.b64)
+// because binary files cannot be pushed through the snapshot connector.
+try {
+    IconGen.generate(file("launcher_icon.b64"), file("src/main/res"))
+} catch (e: Exception) {
+    println("Launcher icon generation skipped: " + e.message)
+}
