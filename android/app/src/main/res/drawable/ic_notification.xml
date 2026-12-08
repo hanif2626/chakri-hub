@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Job Hub notification icon: white magnifying-glass silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10,2a8,8 0,1 0,4.9 14.3l4.4,4.4a1.5,1.5 0,0 0,2.1 -2.1l-4.4,-4.4A8,8 0,0 0,10 2zM10,4.5a5.5,5.5 0,1 1,0 11,5.5 5.5,0 0,1 0,-11z"/>
+    <!-- briefcase dot inside the lens -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7.5,9.5 L12.5,9.5 A0.8,0.8 0,0 1,13.3 10.3 L13.3,13.2 A0.8,0.8 0,0 1,12.5 14 L7.5,14 A0.8,0.8 0,0 1,6.7 13.2 L6.7,10.3 A0.8,0.8 0,0 1,7.5 9.5 Z"/>
+</vector>
