@@ -605,8 +605,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             if (_payStage != 'paid') ...[
               const SizedBox(height: 10),
               AdminWhatsAppButton(
-                org: widget.circular.org,
-                post: widget.designation.title,
+                applyUrl: widget.designation.applyUrl,
                 userId: _payUserId,
               ),
             ],

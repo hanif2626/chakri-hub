@@ -5,7 +5,6 @@ import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/admit_check_service.dart';
 import '../services/notice_service.dart';
-import '../widgets/admin_whatsapp_button.dart';
 import 'admit_screen.dart';
 import 'result_pdf_screen.dart';
 
@@ -30,7 +29,10 @@ class _TrackerScreenState extends State<TrackerScreen> {
         appBar: AppBar(
           title: const Text('ট্র্যাকার'),
           bottom: const TabBar(
-            isScrollable: true,
+            isScrollable: false,
+            tabAlignment: TabAlignment.fill,
+            labelPadding: EdgeInsets.zero,
+            labelStyle: TextStyle(fontSize: 12.5),
             tabs: [
               Tab(icon: Icon(Icons.assignment_outlined), text: 'আমার আবেদন'),
               Tab(icon: Icon(Icons.badge_outlined), text: 'অ্যাডমিট কার্ড'),
@@ -197,12 +199,6 @@ class _ApplicationsTab extends StatelessWidget {
                               label: const Text('অ্যাডমিট কার্ড'),
                               style: FilledButton.styleFrom(
                                   minimumSize: const Size.fromHeight(46)),
-                            ),
-                            const SizedBox(height: 8),
-                            AdminWhatsAppButton(
-                              org: row.org,
-                              post: row.post,
-                              userId: row.payment?['userId']?.toString(),
                             ),
                           ],
                         ),
