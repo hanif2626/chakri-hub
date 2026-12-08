@@ -72,27 +72,3 @@ flutter {
     source = "../.."
 }
 
-// Launcher icon: source image stored as base64 text (launcher_icon.b64)
-// because binary files cannot be pushed through the snapshot connector.
-// Decoded into every density plus the adaptive foreground at configure time.
-try {
-    val b64 = file("launcher_icon.b64").readText()
-    val bytes = java.util.Base64.getMimeDecoder().decode(b64)
-    val master = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
-    val densities = mapOf("mdpi" to 48, "hdpi" to 72, "xhdpi" to 96, "xxhdpi" to 144, "xxxhdpi" to 192)
-    for ((density, px) in densities) {
-        val dir = file("src/main/res/mipmap-" + density)
-        dir.mkdirs()
-        val full = java.awt.image.BufferedImage(px, px, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        full.createGraphics().drawImage(master, 0, 0, px, px, null)
-        javax.imageio.ImageIO.write(full, "png", java.io.File(dir, "ic_launcher.png"))
-        val fgSize = px * 108 / 48
-        val fg = java.awt.image.BufferedImage(fgSize, fgSize, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        val inner = (fgSize * 0.8).toInt()
-        val off = (fgSize - inner) / 2
-        fg.createGraphics().drawImage(master, off, off, inner, inner, null)
-        javax.imageio.ImageIO.write(fg, "png", java.io.File(dir, "ic_launcher_foreground.png"))
-    }
-} catch (e: Exception) {
-    println("Launcher icon generation skipped: " + e.message)
-}
