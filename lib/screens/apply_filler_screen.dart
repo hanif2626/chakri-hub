@@ -34,7 +34,10 @@ class ApplyFillerScreen extends StatefulWidget {
     this.autoSelectPost = true,
   });
 
-  /// প্রতিষ্ঠানের সাইট থেকে সরাসরি পদ বাছার পেজের ঠিকানা।
+  /// প্রতিষ্ঠানের সাইটের শুরুর পেজের ঠিকানা। সরাসরি posts.php-তে
+  /// গেলে session থাকে না বলে পদের তালিকা ফাঁকা আসে (v72-এর বাগ) —
+  /// তাই হোম পেজ থেকে Application Form লিংক দিয়ে ঢুকতে হয়,
+  /// সেটা _autoAdvance নিজে করে দেয়।
   static String postsUrl(Circular circular, [Designation? d]) {
     final src = (d ?? (circular.designations.isNotEmpty
             ? circular.designations.first
@@ -43,7 +46,7 @@ class ApplyFillerScreen extends StatefulWidget {
         .trim();
     final uri = src == null ? null : Uri.tryParse(src);
     if (uri != null && uri.host.isNotEmpty) {
-      return '${uri.scheme}://${uri.host}/posts.php';
+      return '${uri.scheme}://${uri.host}/';
     }
     return d?.detailsUrl ?? '';
   }
@@ -70,6 +73,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   Designation get _designation => _resolvedDesignation ?? widget.designation;
   int _autoPremiumAttempts = 0;
   int _autoFormLinkAttempts = 0;
+  bool _rootRetried = false;
   String? _autoNote;
 
   // SMS ফি পেমেন্ট অবস্থা
@@ -339,11 +343,21 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     if (location.pathname.indexOf('posts') >= 0) return targets.length ? 'nomatch' : 'manual';
     return 'none';
   }
+  // posts.php-তে এসেও পদের তালিকা না থাকলে (session ছাড়া সরাসরি
+  // ঢুকলে এমন হয়) হোম পেজ থেকে আবার ঢুকতে হবে।
+  if (location.pathname.indexOf('posts') >= 0 && boxes.length === 0) {
+    return 'blankposts';
+  }
+  // পদ আছে কিন্তু নিজে বাছার কথা নয় — হাতে বাছতে বলো।
+  if (boxes.length > 0 && targets.length === 0 &&
+      location.pathname.indexOf('posts') >= 0) {
+    return 'manual';
+  }
   // শুরুর পেজ: Application Form লিংকে ঢোকা।
   var links = document.querySelectorAll('a,button,input[type=button],input[type=submit]');
   for (var i=0;i<links.length;i++){
     var t = norm(links[i].value || links[i].innerText || '');
-    if (t === 'application form') { links[i].click(); return 'formlink'; }
+    if (t.indexOf('application form') >= 0) { links[i].click(); return 'formlink'; }
   }
   return 'none';
 })()
@@ -365,6 +379,18 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             break;
           case 'formlink':
             _autoFormLinkAttempts++;
+            break;
+          case 'blankposts':
+            // তালিকা ফাঁকা — হোম পেজ থেকে একবার আবার ঢোকো।
+            if (!_rootRetried) {
+              _rootRetried = true;
+              _autoFormLinkAttempts = 0;
+              final uri = Uri.tryParse(_urlText);
+              if (uri != null && uri.host.isNotEmpty) {
+                _web.loadRequest(
+                    Uri.parse('${uri.scheme}://${uri.host}/'));
+              }
+            }
             break;
           case 'manual':
             _autoPostAttempts = 2;

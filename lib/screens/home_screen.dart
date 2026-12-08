@@ -163,9 +163,32 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// পদটি প্রোফাইলের টার্গেট পদবীর সাথে মেলে কিনা (শুধু পদের নামে)।
+  /// মিললে টার্গেটের ক্রম (০, ১), না মিললে বড় সংখ্যা।
+  int _targetRank(Designation d) {
+    final targets = widget.controller.defaultProfile.targets;
+    final hay = '${d.titleBn} ${d.titleEn}'.toLowerCase();
+    for (var i = 0; i < targets.length; i++) {
+      final keywords = ApplicantProfile.targetKeywords[targets[i]] ??
+          [targets[i].toLowerCase()];
+      for (final k in keywords) {
+        if (hay.contains(k.toLowerCase())) return i;
+      }
+    }
+    return 999;
+  }
+
   Widget _circularCard(Circular circular) {
     final theme = Theme.of(context);
     final days = circular.daysLeft;
+    // টার্গেট পদবী সবার উপরে, তারপর বাকিগুলো আগের ক্রমে —
+    // যাতে কার্ড দেখেই বোঝা যায় ভেতরে নিজের পদ আছে কিনা।
+    final indexed = circular.designations.asMap().entries.toList()
+      ..sort((a, b) {
+        final r = _targetRank(a.value).compareTo(_targetRank(b.value));
+        return r != 0 ? r : a.key.compareTo(b.key);
+      });
+    final ordered = indexed.map((e) => e.value).toList();
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Padding(
@@ -193,14 +216,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            for (final d in circular.designations.take(3))
+            for (final d in ordered.take(3))
               Text(
-                '• ${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}',
-                style: theme.textTheme.bodyMedium,
+                '${_targetRank(d) < 999 ? '★' : '•'} ${d.title}${d.vacancy == null ? '' : ' — ${bnNum(d.vacancy)}টি'}',
+                style: _targetRank(d) < 999
+                    ? theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      )
+                    : theme.textTheme.bodyMedium,
               ),
-            if (circular.designations.length > 3)
+            if (ordered.length > 3)
               Text(
-                'আরো ${bnNum(circular.designations.length - 3)}টি পদ…',
+                'আরো ${bnNum(ordered.length - 3)}টি পদ…',
                 style: theme.textTheme.bodySmall,
               ),
             const SizedBox(height: 6),
