@@ -77,8 +77,8 @@ flutter {
 // This task regenerates every density (plus the adaptive-icon foreground)
 // from that image before each build.
 val generateLauncherIcons by tasks.registering {
-    val b64File = layout.projectDirectory.file("launcher_icon.b64")
-    val resDir = layout.projectDirectory.dir("src/main/res")
+    val b64File = project.layout.projectDirectory.file("launcher_icon.b64")
+    val resDir = project.layout.projectDirectory.dir("src/main/res")
     inputs.file(b64File)
     doLast {
         val bytes = java.util.Base64.getMimeDecoder()
