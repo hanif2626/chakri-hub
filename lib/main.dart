@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import 'app_controller.dart';
 import 'screens/designation_screen.dart';
@@ -24,6 +25,9 @@ final navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeSettings.load();
+  try {
+    await pdfrxFlutterInitialize();
+  } catch (_) {}
   try {
     await MobileAds.instance.initialize();
   } catch (_) {}
@@ -163,6 +167,10 @@ class _RootScreenState extends State<RootScreen> {
   /// সার্কুলারটাই না পেলে হোমের সার্কুলার তালিকায় থাকে।
   void _handleNotificationPayload(String? payload) {
     if (payload == null || !mounted) return;
+    if (payload.startsWith('tracker:')) {
+      setState(() => _index = 3);
+      return;
+    }
     if (payload.startsWith('circular:')) {
       final id = payload.substring('circular:'.length);
       // অ্যাপ সদ্য চালু হলে সার্কুলার লোড হতে একটু সময় লাগতে পারে।

@@ -75,12 +75,14 @@ class NotificationService {
   }
 
   /// সাধারণ নোটিফিকেশন (অ্যাডমিট/পরীক্ষার নোটিশ ইত্যাদি)।
-  static Future<void> show({required String title, required String body}) async {
+  static Future<void> show(
+      {required String title, required String body, String? payload}) async {
     await _plugin.show(
       id: stableId('$title$body'),
       title: title,
       body: body,
       notificationDetails: _details(body),
+      payload: payload,
     );
   }
 

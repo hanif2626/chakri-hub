@@ -15,6 +15,7 @@ class ProfileStore {
   static const _circularNotificationsKey = 'circular_notifications_v1';
   static const _paymentsKey = 'payments_v1';
   static const _savedCircularsKey = 'saved_circulars_v1';
+  static const _manualApplicationsKey = 'manual_applications_v1';
 
   /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
   Future<Map<String, Map<String, dynamic>>> loadPayments() async {
@@ -34,6 +35,26 @@ class ProfileStore {
       Map<String, Map<String, dynamic>> payments) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_paymentsKey, jsonEncode(payments));
+  }
+
+  /// হাতে যোগ করা আগের আবেদন (প্রতিষ্ঠান, পদ, User ID, Password, applyUrl)।
+  Future<List<Map<String, dynamic>>> loadManualApplications() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_manualApplicationsKey);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveManualApplications(
+      List<Map<String, dynamic>> items) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_manualApplicationsKey, jsonEncode(items));
   }
 
   Future<Set<String>> loadSavedCirculars() async {

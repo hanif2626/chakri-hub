@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 import 'admit_check_service.dart';
 import 'circular_check_service.dart';
+import 'notice_service.dart';
 import 'notification_service.dart';
 
 /// WorkManager-এর background এন্ট্রি পয়েন্ট — অ্যাপ বন্ধ থাকলেও
@@ -15,6 +16,7 @@ void callbackDispatcher() {
       await NotificationService.initialize();
       await CircularCheckService().checkNow(notify: true);
       await AdmitCheckService().checkNow();
+      await NoticeService().checkNewResults();
       return true;
     } catch (_) {
       // ব্যর্থ হলে WorkManager পরে আবার চেষ্টা করবে।

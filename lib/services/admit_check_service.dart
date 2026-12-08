@@ -12,6 +12,19 @@ class AdmitCheckService {
   Future<void> checkNow() async {
     final store = ProfileStore();
     final payments = await store.loadPayments();
+    // হাতে যোগ করা আগের আবেদনও অ্যাডমিট যাচাইয়ে থাকবে।
+    for (final item in await store.loadManualApplications()) {
+      final id = item['id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      payments[id] = {
+        'paid': true,
+        'org': item['org'],
+        'post': item['post'],
+        'applyUrl': item['applyUrl'],
+        'userId': item['userId'],
+        'password': item['password'],
+      };
+    }
     if (payments.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
     final hashes = <String, String>{};
@@ -70,6 +83,23 @@ class AdmitCheckService {
       } catch (_) {}
     }
     if (changed) await prefs.setString(_hashKey, jsonEncode(hashes));
+  }
+
+  /// ওই প্রতিষ্ঠানের অ্যাডমিট প্রকাশ হয়েছে কিনা সরাসরি যাচাই।
+  static Future<bool> isAdmitPublished(String applyUrl) async {
+    final uri = Uri.tryParse(applyUrl);
+    if (uri == null || uri.host.isEmpty) return false;
+    try {
+      final res = await http
+          .get(Uri.parse('https://${uri.host}/admitcard/'))
+          .timeout(const Duration(seconds: 20));
+      final body = res.body.toLowerCase();
+      return res.statusCode == 200 &&
+          !body.contains('has not been published') &&
+          (body.contains('user id') || body.contains('password'));
+    } catch (_) {
+      return false;
+    }
   }
 
   String _extractNotice(String body) {

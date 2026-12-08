@@ -21,6 +21,7 @@ class AppController extends ChangeNotifier {
   Set<String> savedCirculars = {};
   Map<String, Map<String, dynamic>> payments = {};
   List<DocumentEntry> documents = [];
+  List<Map<String, dynamic>> manualApplications = [];
   bool circularNotifications = true;
   bool loaded = false;
 
@@ -39,6 +40,7 @@ class AppController extends ChangeNotifier {
     savedCirculars = await store.loadSavedCirculars();
     payments = await store.loadPayments();
     documents = await store.loadDocuments();
+    manualApplications = await store.loadManualApplications();
     circularNotifications = await store.circularNotificationsEnabled();
     loaded = true;
     notifyListeners();
@@ -149,6 +151,19 @@ class AppController extends ChangeNotifier {
       applied.remove(designationId);
     }
     await store.saveApplied(applied);
+    notifyListeners();
+  }
+
+  Future<void> addManualApplication(Map<String, dynamic> item) async {
+    manualApplications = [...manualApplications, item];
+    await store.saveManualApplications(manualApplications);
+    notifyListeners();
+  }
+
+  Future<void> deleteManualApplication(String id) async {
+    manualApplications =
+        manualApplications.where((e) => e['id'] != id).toList();
+    await store.saveManualApplications(manualApplications);
     notifyListeners();
   }
 
