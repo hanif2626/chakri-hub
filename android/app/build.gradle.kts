@@ -109,4 +109,4 @@ val generateLauncherIcons by tasks.registering {
         }
     }
 }
-tasks.named("preBuild") { dependsOn(generateLauncherIcons) }
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(generateLauncherIcons) }
