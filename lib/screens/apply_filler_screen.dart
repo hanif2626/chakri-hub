@@ -42,6 +42,13 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   int _total = 0;
   List<String> _unresolved = [];
 
+  // Teletalk ধাপ অটো-এগিয়ে নেওয়া: পদ tick + premium-এ No।
+  // মিল না পেলে হাতে বাছার সুযোগই থাকে; বারবার চেষ্টা আটকাতে সীমা আছে।
+  int _autoPostAttempts = 0;
+  int _autoPremiumAttempts = 0;
+  int _autoFormLinkAttempts = 0;
+  String? _autoNote;
+
   // SMS ফি পেমেন্ট অবস্থা
   String? _payUserId;
   bool _closedNotice = false;
@@ -95,9 +102,11 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               final r = await _web.runJavaScriptReturningResult(
                 "(function(){var n=document.querySelectorAll('input,select,textarea').length;var t=(document.body?document.body.innerText:'').toLowerCase();return n>=10 && (t.indexOf('applicant')>=0 || t.indexOf('application form')>=0);})()",
               );
+              final ready = r.toString() == 'true';
               if (mounted) {
-                setState(() => _formReady = r.toString() == 'true');
+                setState(() => _formReady = ready);
               }
+              if (!ready) await _autoAdvance();
             } catch (_) {}
             // Applicant's Copy পেজ হলে User ID ও SMS তথ্য পড়ে নিই।
             try {
@@ -208,6 +217,138 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     }
     final uri = Uri.tryParse(widget.url);
     if (uri != null) _web.loadRequest(uri);
+  }
+
+  /// Teletalk-এর শুরুর ধাপগুলো নিজে এগিয়ে নেয় যাতে আলাদা পদে Apply
+  /// চাপার মানে থাকে: Application Form লিংক → posts.php-তে ওই পদ tick
+  /// করে Next → premium প্রশ্নে No বেছে Next → সরাসরি আবেদন ফর্ম।
+  /// পদ নামে নিশ্চিত মিল না পেলে কিছুই করে না, হাতে বাছা যাবে।
+  Future<void> _autoAdvance() async {
+    if (_autoPostAttempts >= 2 &&
+        _autoPremiumAttempts >= 2 &&
+        _autoFormLinkAttempts >= 1) {
+      return;
+    }
+    final targets = jsonEncode([
+      widget.designation.titleEn,
+      widget.designation.titleBn,
+    ].where((s) => s.trim().isNotEmpty).toList());
+    final script = '''
+(function(){
+  var targets = $targets;
+  function norm(s){return (s||'').toLowerCase().replace(/[^a-z0-9\\u0980-\\u09ff]+/g,' ').trim().replace(/\\s+/g,' ');}
+  var bodyText = document.body ? document.body.innerText : '';
+  var lower = bodyText.toLowerCase();
+  if (lower.indexOf('applicant') >= 0 && document.querySelectorAll('input,select,textarea').length >= 10) return 'none';
+  function clickNext(){
+    var els = document.querySelectorAll('input[type=submit],input[type=button],button,a');
+    for (var i=0;i<els.length;i++){
+      var t = norm(els[i].value || els[i].innerText || '');
+      if (t === 'next') { els[i].click(); return true; }
+    }
+    return false;
+  }
+  function labelOf(el){
+    if (el.id) { var l = document.querySelector('label[for="' + el.id + '"]'); if (l) return l.innerText; }
+    var p = el.closest ? el.closest('label') : null;
+    if (p) return p.innerText;
+    var n = el.nextSibling;
+    var txt = '';
+    while (n && txt.length < 120) { txt += (n.innerText || n.textContent || ''); if ((n.tagName||'')==='BR') break; n = n.nextSibling; }
+    if (txt.trim()) return txt;
+    return el.parentElement ? el.parentElement.innerText : '';
+  }
+  // premium ধাপ: প্রশ্নে premium থাকলে No বেছে Next।
+  if (lower.indexOf('premium') >= 0) {
+    var radios = document.querySelectorAll('input[type=radio]');
+    for (var i=0;i<radios.length;i++){
+      var lt = norm(labelOf(radios[i]));
+      var v = norm(radios[i].value || '');
+      if (lt === 'no' || v === 'no' || v === '0') {
+        radios[i].checked = true;
+        radios[i].dispatchEvent(new Event('change',{bubbles:true}));
+        radios[i].click();
+        return clickNext() ? 'premium' : 'premium-nonnext';
+      }
+    }
+    return 'none';
+  }
+  // পদ বাছার ধাপ: checkbox-গুলোর label-এর সাথে পদের নাম মেলানো।
+  var boxes = document.querySelectorAll('input[type=checkbox]');
+  if (boxes.length > 0 && targets.length > 0) {
+    var nts = targets.map(norm).filter(function(s){return s.length >= 3;});
+    var best = null, bestScore = 0, tie = false;
+    for (var i=0;i<boxes.length;i++){
+      var lab = norm(labelOf(boxes[i]));
+      if (!lab) continue;
+      var score = 0;
+      for (var j=0;j<nts.length;j++){
+        var t = nts[j];
+        if (lab === t) score = Math.max(score, 100);
+        else if (lab.indexOf(t) >= 0 || t.indexOf(lab) >= 0) score = Math.max(score, 80);
+        else {
+          var tw = t.split(' '), lw = lab.split(' '), hit = 0;
+          for (var k=0;k<tw.length;k++) if (lw.indexOf(tw[k]) >= 0) hit++;
+          if (tw.length) score = Math.max(score, Math.round(70 * hit / tw.length));
+        }
+      }
+      if (score > bestScore) { bestScore = score; best = boxes[i]; tie = false; }
+      else if (score === bestScore && score > 0) { tie = true; }
+    }
+    if (best && !tie && bestScore >= 70) {
+      if (!best.checked) best.click();
+      best.checked = true;
+      best.dispatchEvent(new Event('change',{bubbles:true}));
+      return clickNext() ? 'post' : 'post-nonnext';
+    }
+    // checkbox আছে কিন্তু নিশ্চিত মিল নেই — হাতে বাছতে দাও।
+    if (location.pathname.indexOf('posts') >= 0) return 'nomatch';
+    return 'none';
+  }
+  // শুরুর পেজ: Application Form লিংকে ঢোকা।
+  var links = document.querySelectorAll('a,button,input[type=button],input[type=submit]');
+  for (var i=0;i<links.length;i++){
+    var t = norm(links[i].value || links[i].innerText || '');
+    if (t === 'application form') { links[i].click(); return 'formlink'; }
+  }
+  return 'none';
+})()
+''';
+    try {
+      final r = await _web.runJavaScriptReturningResult(script);
+      var action = r.toString().replaceAll('"', '');
+      if (!mounted) return;
+      setState(() {
+        switch (action) {
+          case 'post':
+            _autoPostAttempts++;
+            _autoNote =
+                '“${widget.designation.title}” পদটা নিজে বেছে এগিয়ে নেওয়া হয়েছে।';
+            break;
+          case 'premium':
+            _autoPremiumAttempts++;
+            _autoNote = 'Premium প্রশ্নে No বেছে ফর্মে এগিয়ে নেওয়া হয়েছে।';
+            break;
+          case 'formlink':
+            _autoFormLinkAttempts++;
+            break;
+          case 'nomatch':
+            _autoPostAttempts = 2;
+            _autoNote =
+                'পদের নাম নিশ্চিতভাবে মেলেনি — তালিকা থেকে “${widget.designation.title}” নিজে tick করে Next চাপুন।';
+            break;
+          case 'post-nonnext':
+            _autoPostAttempts = 2;
+            _autoNote =
+                '“${widget.designation.title}” tick করা হয়েছে — Next চাপুন।';
+            break;
+          case 'premium-nonnext':
+            _autoPremiumAttempts = 2;
+            _autoNote = 'Premium-এ No বাছা হয়েছে — Next চাপুন।';
+            break;
+        }
+      });
+    } catch (_) {}
   }
 
   Future<void> _onFilePick(JavaScriptMessage message) async {
@@ -552,6 +693,18 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                 child: const Text(
                   'এই সার্কুলারের আবেদন এখন বন্ধ আছে — সাইটে শুধু আগের সার্কুলার দেখাচ্ছে।',
                   textAlign: TextAlign.center,
+                ),
+              ),
+            if (_autoNote != null)
+              Container(
+                width: double.infinity,
+                color: theme.colorScheme.primaryContainer,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 8),
+                child: Text(
+                  _autoNote!,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
                 ),
               ),
             Expanded(
