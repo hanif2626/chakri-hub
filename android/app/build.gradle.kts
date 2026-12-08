@@ -72,41 +72,30 @@ flutter {
     source = "../.."
 }
 
-// Launcher icon: the source image is stored as base64 text (launcher_icon.b64)
+// Launcher icon: source image stored as base64 text (launcher_icon.b64)
 // because binary files cannot be pushed through the snapshot connector.
-// This task regenerates every density (plus the adaptive-icon foreground)
-// from that image before each build.
-val generateLauncherIcons by tasks.registering {
-    val b64File = project.file("launcher_icon.b64")
-    val resDir = project.file("src/main/res")
-    inputs.file(b64File)
+// Regenerates every density plus the adaptive foreground before build.
+tasks.register("generateLauncherIcons") {
     doLast {
-        val bytes = java.util.Base64.getMimeDecoder()
-            .decode(b64File.readText())
+        val b64 = project.file("launcher_icon.b64").readText()
+        val bytes = java.util.Base64.getMimeDecoder().decode(b64)
         val master = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
-        fun scaled(size: Int, insetFraction: Double): java.awt.image.BufferedImage {
-            val canvas = java.awt.image.BufferedImage(
-                size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            val g = canvas.createGraphics()
-            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
-                java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-            val inner = (size * insetFraction).toInt()
-            val off = (size - inner) / 2
-            g.drawImage(master, off, off, inner, inner, null)
-            g.dispose()
-            return canvas
-        }
-        val densities = mapOf(
-            "mdpi" to 48, "hdpi" to 72, "xhdpi" to 96,
-            "xxhdpi" to 144, "xxxhdpi" to 192)
+        val densities = mapOf("mdpi" to 48, "hdpi" to 72, "xhdpi" to 96, "xxhdpi" to 144, "xxxhdpi" to 192)
         for ((density, px) in densities) {
-            val dir = java.io.File(resDir, "mipmap-$density")
+            val dir = project.file("src/main/res/mipmap-" + density)
             dir.mkdirs()
-            javax.imageio.ImageIO.write(scaled(px, 1.0), "png",
-                java.io.File(dir, "ic_launcher.png"))
-            javax.imageio.ImageIO.write(scaled(px * 108 / 48, 0.80), "png",
-                java.io.File(dir, "ic_launcher_foreground.png"))
+            val full = java.awt.image.BufferedImage(px, px, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            full.createGraphics().drawImage(master, 0, 0, px, px, null)
+            javax.imageio.ImageIO.write(full, "png", java.io.File(dir, "ic_launcher.png"))
+            val fgSize = px * 108 / 48
+            val fg = java.awt.image.BufferedImage(fgSize, fgSize, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            val inner = (fgSize * 0.8).toInt()
+            val off = (fgSize - inner) / 2
+            fg.createGraphics().drawImage(master, off, off, inner, inner, null)
+            javax.imageio.ImageIO.write(fg, "png", java.io.File(dir, "ic_launcher_foreground.png"))
         }
     }
 }
-tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(generateLauncherIcons) }
+afterEvaluate {
+    tasks.named("preBuild").configure { dependsOn("generateLauncherIcons") }
+}
