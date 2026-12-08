@@ -11,7 +11,7 @@ const appVersion = '1.2.0';
 /// এই build-এর release নম্বর (GitHub release tag v27 = 27)।
 /// প্রতিটি নতুন build-এ এই নম্বর ও pubspec-এর +নম্বর একসাথে বাড়াতে হবে,
 /// নাহলে আপডেট পেজ বারবার আসবে।
-const appRelease = 74;
+const appRelease = 75;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =
@@ -47,7 +47,9 @@ class UpdateService {
   /// ফোনে ইনস্টল করা আসল versionCode। পড়া না গেলে 0।
   Future<int> _installedVersionCode() async {
     try {
-      final v = await _channel.invokeMethod<num>('getVersionCode');
+      final v = await _channel
+          .invokeMethod<num>('getVersionCode')
+          .timeout(const Duration(seconds: 2), onTimeout: () => null);
       return v?.toInt() ?? 0;
     } catch (_) {
       return 0;
