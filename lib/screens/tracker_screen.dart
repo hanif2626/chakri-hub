@@ -530,14 +530,14 @@ class _NoticeTabState extends State<_NoticeTab> {
                                   builder: (_) => ResultPdfScreen(
                                     title: item.org.isNotEmpty
                                         ? item.org
-                                        : 'রেজাল্ট PDF',
+                                        : 'রেজাল্ট পিডিএফ',
                                     url: item.pdfUrl!,
                                   ),
                                 ),
                               ),
                               icon: const Icon(Icons.picture_as_pdf),
                               label: Text(
-                                  isResult ? 'রেজাল্ট PDF ও রোল খুঁজুন' : 'PDF দেখুন'),
+                                  isResult ? 'রেজাল্ট পিডিএফ ও রোল খুঁজুন' : 'পিডিএফ দেখুন'),
                             ),
                           ),
                         if (item.pdfUrl != null) const SizedBox(width: 8),

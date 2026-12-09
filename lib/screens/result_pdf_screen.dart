@@ -70,7 +70,7 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
               'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
           ..headers['accept'] = 'application/pdf,*/*;q=0.8';
         final res = await client.send(req).timeout(const Duration(seconds: 30));
-        if (res.statusCode != 200) throw 'সার্ভার থেকে PDF পাওয়া যায়নি';
+        if (res.statusCode != 200) throw 'সার্ভার থেকে পিডিএফ পাওয়া যায়নি';
         final total = res.contentLength ?? 0;
         final bytes = <int>[];
         await for (final chunk
@@ -78,13 +78,13 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
           bytes.addAll(chunk);
           if (bytes.length >= 5 &&
               String.fromCharCodes(bytes.take(5)) != '%PDF-') {
-            throw 'এই লিংকে PDF নেই';
+            throw 'এই লিংকে পিডিএফ নেই';
           }
           if (mounted && total > 0) {
             setState(() => _progress = bytes.length / total);
           }
         }
-        if (bytes.length < 100) throw 'PDF নামানো যায়নি';
+        if (bytes.length < 100) throw 'পিডিএফ নামানো যায়নি';
         await file.writeAsBytes(bytes, flush: true);
         if (mounted) setState(() => _path = file.path);
       } finally {
@@ -156,7 +156,7 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
                     onSubmitted: (_) => _search(),
                     decoration: const InputDecoration(
                       labelText: 'রোল নম্বর লিখুন',
-                      hintText: 'যেমন: 123456',
+                      hintText: 'যেমন: ১২৩৪৫৬',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                       isDense: true,
@@ -175,7 +175,7 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'মিল পেলে highlight হয়ে দেখাবে। স্ক্যান করা PDF-এ লেখা '
+                      'মিল পেলে হাইলাইট হয়ে দেখাবে। স্ক্যান করা পিডিএফে লেখা '
                       'খোঁজা যায় না — রোল না পাওয়া মানেই ফেল নয়, '
                       'চোখে দেখে নিন।',
                       style: TextStyle(fontSize: 12),
@@ -234,7 +234,7 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 14),
-            Text(pct > 0 ? 'রেজাল্ট PDF নামানো হচ্ছে — $pct%' : 'একটু অপেক্ষা করুন…'),
+            Text(pct > 0 ? 'রেজাল্ট পিডিএফ নামানো হচ্ছে — $pct%' : 'একটু অপেক্ষা করুন…'),
           ],
         ),
       );

@@ -66,6 +66,59 @@ class NoticeService {
   static const _ua =
       'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
 
+  /// ফিড থেকে আসা ইংরেজি শিরোনাম/প্রতিষ্ঠান/সূত্র বাংলায় দেখানো হয়।
+  static String bnText(String input) {
+    var out = input;
+    const phrases = <String, String>{
+      'written exam result': 'লিখিত পরীক্ষার রেজাল্ট',
+      'mcq exam result': 'এমসিকিউ পরীক্ষার রেজাল্ট',
+      'practical test result': 'ব্যবহারিক পরীক্ষার রেজাল্ট',
+      'viva voce result': 'মৌখিক পরীক্ষার রেজাল্ট',
+      'viva result': 'মৌখিক পরীক্ষার রেজাল্ট',
+      'exam result': 'পরীক্ষার রেজাল্ট',
+      'admit card': 'অ্যাডমিট কার্ড',
+      'exam date': 'পরীক্ষার তারিখ',
+      'seat plan': 'আসন বিন্যাস',
+      'practical test': 'ব্যবহারিক পরীক্ষা',
+      'written test': 'লিখিত পরীক্ষা',
+      'written exam': 'লিখিত পরীক্ষা',
+      'bangladesh bank': 'বাংলাদেশ ব্যাংক',
+      'jobs test bd': 'জবস টেস্ট বিডি',
+      'jobstestbd': 'জবস টেস্ট বিডি',
+      'teletalk': 'টেলিটক',
+      'result': 'রেজাল্ট',
+      'admit': 'অ্যাডমিট',
+      'exam': 'পরীক্ষা',
+      'viva': 'মৌখিক পরীক্ষা',
+      'notice': 'নোটিশ',
+      'published': 'প্রকাশিত',
+      'download': 'ডাউনলোড',
+      'routine': 'রুটিন',
+      'mcq': 'এমসিকিউ',
+      'pdf': 'পিডিএফ',
+    };
+    for (final e in phrases.entries) {
+      out = out.replaceAll(
+          RegExp(r'\b' + RegExp.escape(e.key) + r'\b', caseSensitive: false),
+          e.value);
+    }
+    const bnDigits = '০১২৩৪৫৬৭৮৯';
+    out = out.replaceAllMapped(
+        RegExp(r'[0-9]'), (m) => bnDigits[int.parse(m.group(0)!)]);
+    return out;
+  }
+
+  NoticeItem _bangla(NoticeItem e) => NoticeItem(
+        id: e.id,
+        title: bnText(e.title),
+        org: bnText(e.org),
+        date: e.date,
+        category: e.category,
+        pdfUrl: e.pdfUrl,
+        pageUrl: e.pageUrl,
+        source: bnText(e.source),
+      );
+
   /// আজ ও গত দুই দিনের নোটিশ (তারিখ অনুযায়ী নতুন আগে)।
   Future<List<NoticeItem>> fetchRecent() async {
     final items = <NoticeItem>[];
@@ -84,7 +137,7 @@ class NoticeService {
       if (item.category == 'job') continue;
       final key = item.title.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
       if (!seenTitles.add(key)) continue;
-      out.add(item);
+      out.add(_bangla(item));
     }
     if (out.isNotEmpty) {
       final prefs = await SharedPreferences.getInstance();
@@ -101,7 +154,8 @@ class NoticeService {
     if (raw == null) return [];
     try {
       return (jsonDecode(raw) as List)
-          .map((e) => NoticeItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) =>
+              _bangla(NoticeItem.fromJson(Map<String, dynamic>.from(e as Map))))
           .toList();
     } catch (_) {
       return [];
