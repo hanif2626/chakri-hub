@@ -186,6 +186,119 @@ class _HomeScreenState extends State<HomeScreen> {
     return 999;
   }
 
+  /// হাতে যোগ করা আবেদনের সাথে প্রতিষ্ঠান মেলে কিনা।
+  bool _manualMatches(Circular circular, {Designation? d}) {
+    String norm(String x) => x
+        .toLowerCase()
+        .replaceAll(RegExp(r'\(.*?\)'), '')
+        .replaceAll(RegExp(r'[^a-z0-9\u0980-\u09FF]'), '');
+    final org = norm('${circular.orgName} ${circular.orgNameBn}');
+    for (final m in widget.controller.manualApplications) {
+      final mOrg = norm(m['org']?.toString() ?? '');
+      if (mOrg.length < 4 || org.isEmpty) continue;
+      final orgMatch = org.contains(mOrg) || mOrg.contains(org);
+      if (!orgMatch) continue;
+      if (d == null) return true;
+      final mPost = norm(m['post']?.toString() ?? '');
+      final post = norm('${d.titleBn} ${d.titleEn}');
+      if (mPost.isEmpty || post.contains(mPost) || mPost.contains(post)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _isAppliedDesignation(Circular circular, Designation d) =>
+      widget.controller.isApplied(d.id) ||
+      _manualMatches(circular, d: d);
+
+  /// এই সার্কুলারের কোনো পদে ইতিমধ্যে আবেদন করা হয়েছে কিনা (ট্র্যাকারে আছে)।
+  bool _isAppliedCircular(Circular circular) =>
+      circular.designations.any((d) => widget.controller.isApplied(d.id)) ||
+      _manualMatches(circular);
+
+  /// আবেদন করা সার্কুলার তালিকার একদম নিচে — বাতিল/লুকানো নয়, শুধু নিচে।
+  List<Circular> _appliedLast(List<Circular> list) {
+    final indexed = list.asMap().entries.toList()
+      ..sort((a, b) {
+        final r = (_isAppliedCircular(a.value) ? 1 : 0)
+            .compareTo(_isAppliedCircular(b.value) ? 1 : 0);
+        return r != 0 ? r : a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
+  }
+
+  List<(Circular, Designation)> _appliedPostsLast(
+      List<(Circular, Designation)> list) {
+    final indexed = list.asMap().entries.toList()
+      ..sort((a, b) {
+        final r = (_isAppliedDesignation(a.value.$1, a.value.$2) ? 1 : 0)
+            .compareTo(_isAppliedDesignation(b.value.$1, b.value.$2) ? 1 : 0);
+        return r != 0 ? r : a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
+  }
+
+  String _vacancySuffix(Designation d) =>
+      (d.vacancy != null && d.vacancy! > 0)
+          ? ' (${bnNum(d.vacancy)}টি)'
+          : '';
+
+  Widget _appliedBadge() => Chip(
+        avatar: const Icon(Icons.check_circle, size: 16),
+        label: const Text('আবেদন করা হয়েছে'),
+        visualDensity: VisualDensity.compact,
+        backgroundColor: Colors.green.withValues(alpha: 0.15),
+      );
+
+  /// DC অফিস / ট্যাক্স জোন হলে জেলা-সতর্কতা; নইলে ফাঁকা।
+  Widget _districtWarning(Circular circular) {
+    final eligible = TeletalkService.eligibleDistricts(circular);
+    if (eligible == null) return const SizedBox.shrink();
+    final names = eligible
+        .map((d) => TeletalkService.districtBn[d] ?? d)
+        .join(', ');
+    final profile = widget.controller.defaultProfile;
+    final ok = TeletalkService.districtEligible(circular, profile);
+    final String text;
+    final Color color;
+    final IconData icon;
+    if (ok == false) {
+      text = 'শুধু $names জেলার স্থায়ী বাসিন্দাদের জন্য — '
+          'আপনার স্থায়ী জেলা এর মধ্যে নেই';
+      color = Colors.orange;
+      icon = Icons.warning_amber;
+    } else if (ok == true) {
+      text = 'শুধু $names জেলার স্থায়ী বাসিন্দাদের জন্য — আপনার জেলা মিলেছে';
+      color = Colors.green;
+      icon = Icons.verified_user_outlined;
+    } else {
+      text = 'শুধু $names জেলার স্থায়ী বাসিন্দাদের জন্য — '
+          'আবেদনের আগে সার্কুলার PDF-এ জেলার তালিকা দেখুন';
+      color = Colors.orange;
+      icon = Icons.warning_amber;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _circularCard(Circular circular) {
     final theme = Theme.of(context);
     final days = circular.daysLeft;
@@ -223,10 +336,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
               ],
             ),
+            if (_isAppliedCircular(circular)) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _appliedBadge(),
+              ),
+            ],
+            _districtWarning(circular),
             const SizedBox(height: 6),
             for (final d in ordered.take(3))
               Text(
-                '${_targetRank(d) < 999 ? '★' : '•'} ${d.title}',
+                '${_targetRank(d) < 999 ? '★' : '•'} ${d.title}${_vacancySuffix(d)}',
                 style: _targetRank(d) < 999
                     ? theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -337,6 +458,19 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(d.titleEn, style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
             Text(circular.org, style: theme.textTheme.bodyMedium),
+            if (d.vacancy != null && d.vacancy! > 0)
+              Text(
+                'পদসংখ্যা: ${bnNum(d.vacancy)}টি',
+                style: theme.textTheme.bodySmall,
+              ),
+            if (_isAppliedDesignation(circular, d)) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _appliedBadge(),
+              ),
+            ],
+            _districtWarning(circular),
             if (circular.deadline != null)
               Text(
                 'শেষ তারিখ: ${bnDate(circular.deadline)}',
@@ -379,7 +513,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _shareCircular(Circular circular) async {
     final posts = circular.designations
-        .map((d) => '• ${d.title}')
+        .map((d) => '• ${d.title}${_vacancySuffix(d)}')
         .join('\n');
     final text = '${circular.org}\n$posts'
         '${circular.deadline == null ? '' : '\nশেষ তারিখ: ${bnDate(circular.deadline)}'}'
@@ -542,8 +676,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final profile = c.defaultProfile;
-    final postMatches = _postMatches();
-    final orgMatches = _orgMatches();
+    final postMatches = _appliedPostsLast(_postMatches());
+    final orgMatches = _appliedLast(_orgMatches());
     final visibleEmpty = postMatches.isEmpty && orgMatches.isEmpty;
     final personalizedCount =
         TeletalkService.personalized(c.circulars, c.defaultProfile).length;

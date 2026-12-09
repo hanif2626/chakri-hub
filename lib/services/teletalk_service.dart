@@ -190,6 +190,132 @@ class TeletalkService {
     }
   }
 
+
+  /// জেলার বাংলা নাম (কার্ডের সতর্কতায় দেখানোর জন্য)।
+  static const districtBn = <String, String>{
+    'Bagerhat': 'বাগেরহাট', 'Bandarban': 'বান্দরবান', 'Barguna': 'বরগুনা',
+    'Barishal': 'বরিশাল', 'Bhola': 'ভোলা', 'Bogura': 'বগুড়া',
+    'Brahmanbaria': 'ব্রাহ্মণবাড়িয়া', 'Chandpur': 'চাঁদপুর',
+    'Chapai Nawabganj': 'চাঁপাইনবাবগঞ্জ', 'Chattogram': 'চট্টগ্রাম',
+    'Chuadanga': 'চুয়াডাঙ্গা', "Cox's Bazar": 'কক্সবাজার',
+    'Cumilla': 'কুমিল্লা', 'Dhaka': 'ঢাকা', 'Dinajpur': 'দিনাজপুর',
+    'Faridpur': 'ফরিদপুর', 'Feni': 'ফেনী', 'Gaibandha': 'গাইবান্ধা',
+    'Gazipur': 'গাজীপুর', 'Gopalganj': 'গোপালগঞ্জ', 'Habiganj': 'হবিগঞ্জ',
+    'Jamalpur': 'জামালপুর', 'Jashore': 'যশোর', 'Jhalakathi': 'ঝালকাঠি',
+    'Jhenaidah': 'ঝিনাইদহ', 'Joypurhat': 'জয়পুরহাট',
+    'Khagrachhari': 'খাগড়াছড়ি', 'Khulna': 'খুলনা',
+    'Kishoreganj': 'কিশোরগঞ্জ', 'Kurigram': 'কুড়িগ্রাম',
+    'Kushtia': 'কুষ্টিয়া', 'Lakshmipur': 'লক্ষ্মীপুর',
+    'Lalmonirhat': 'লালমনিরহাট', 'Madaripur': 'মাদারীপুর',
+    'Magura': 'মাগুরা', 'Manikganj': 'মানিকগঞ্জ', 'Meherpur': 'মেহেরপুর',
+    'Moulvibazar': 'মৌলভীবাজার', 'Munshiganj': 'মুন্সীগঞ্জ',
+    'Mymensingh': 'ময়মনসিংহ', 'Naogaon': 'নওগাঁ', 'Narail': 'নড়াইল',
+    'Narayanganj': 'নারায়ণগঞ্জ', 'Narsingdi': 'নরসিংদী',
+    'Natore': 'নাটোর', 'Netrokona': 'নেত্রকোণা',
+    'Nilphamari': 'নীলফামারী', 'Noakhali': 'নোয়াখালী', 'Pabna': 'পাবনা',
+    'Panchagarh': 'পঞ্চগড়', 'Patuakhali': 'পটুয়াখালী',
+    'Pirojpur': 'পিরোজপুর', 'Rajbari': 'রাজবাড়ী', 'Rajshahi': 'রাজশাহী',
+    'Rangamati': 'রাঙামাটি', 'Rangpur': 'রংপুর', 'Satkhira': 'সাতক্ষীরা',
+    'Shariatpur': 'শরীয়তপুর', 'Sherpur': 'শেরপুর',
+    'Sirajganj': 'সিরাজগঞ্জ', 'Sunamganj': 'সুনামগঞ্জ',
+    'Sylhet': 'সিলেট', 'Tangail': 'টাঙ্গাইল', 'Thakurgaon': 'ঠাকুরগাঁও',
+  };
+
+  /// প্রতিষ্ঠানের নামে পুরনো/ভিন্ন বানান → প্রমিত জেলার নাম।
+  static const _districtAliases = <String, String>{
+    'bogra': 'Bogura', 'barisal': 'Barishal', 'chittagong': 'Chattogram',
+    'comilla': 'Cumilla', 'jessore': 'Jashore', 'nawabganj': 'Chapai Nawabganj',
+    'cox bazar': "Cox's Bazar", 'netrakona': 'Netrokona',
+    'laxmipur': 'Lakshmipur', 'moulavi bazar': 'Moulvibazar',
+  };
+
+  /// ট্যাক্স জোন অনুযায়ী আবেদনের যোগ্য জেলা (জোনের আওতাভুক্ত জেলা)।
+  /// বগুড়া জোন যাচাই করা: বগুড়া, সিরাজগঞ্জ, জয়পুরহাট।
+  /// বাকিগুলো বিভাগভিত্তিক আনুমানিক — কার্ডে PDF দেখে নিশ্চিত হতে বলা হয়।
+  static const _taxZoneDistricts = <String, List<String>>{
+    'Bogura': ['Bogura', 'Sirajganj', 'Joypurhat'],
+    'Rajshahi': ['Rajshahi', 'Chapai Nawabganj', 'Natore', 'Naogaon', 'Pabna'],
+    'Rangpur': [
+      'Rangpur', 'Dinajpur', 'Gaibandha', 'Kurigram', 'Lalmonirhat',
+      'Nilphamari', 'Panchagarh', 'Thakurgaon',
+    ],
+    'Khulna': [
+      'Khulna', 'Bagerhat', 'Satkhira', 'Jashore', 'Narail', 'Magura',
+      'Jhenaidah', 'Kushtia', 'Chuadanga', 'Meherpur',
+    ],
+    'Barishal': [
+      'Barishal', 'Barguna', 'Bhola', 'Jhalakathi', 'Patuakhali', 'Pirojpur',
+    ],
+    'Sylhet': ['Sylhet', 'Habiganj', 'Moulvibazar', 'Sunamganj'],
+    'Mymensingh': ['Mymensingh', 'Jamalpur', 'Netrokona', 'Sherpur'],
+    'Cumilla': [
+      'Cumilla', 'Brahmanbaria', 'Chandpur', 'Noakhali', 'Lakshmipur', 'Feni',
+    ],
+    'Chattogram': [
+      'Chattogram', "Cox's Bazar", 'Rangamati', 'Khagrachhari', 'Bandarban',
+    ],
+    'Dhaka': [
+      'Dhaka', 'Manikganj', 'Faridpur', 'Gopalganj', 'Madaripur', 'Rajbari',
+      'Shariatpur',
+    ],
+    'Gazipur': ['Gazipur', 'Tangail', 'Kishoreganj'],
+    'Narayanganj': ['Narayanganj', 'Munshiganj', 'Narsingdi'],
+  };
+
+  /// প্রতিষ্ঠানের নাম থেকে জেলা বের করা (ইংরেজি/বাংলা/কোড — যেমন
+  /// "DC Office Chandpur (DCCHANDPUR)", "Tax Zone- Bogra (TAXBOG)")।
+  static String? _districtInOrgName(Circular c) {
+    final hay = '${c.orgName} ${c.orgNameBn}'.toLowerCase();
+    final squashed = hay.replaceAll(RegExp(r'[^a-z\u0980-\u09FF]'), '');
+    // লম্বা নাম আগে মেলাই, যাতে ছোট নাম ভুল করে না ধরে।
+    final names = districtBn.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    for (final d in names) {
+      if (hay.contains(d.toLowerCase()) ||
+          hay.contains(districtBn[d]!) ||
+          squashed.contains(d.toLowerCase().replaceAll(RegExp(r"[^a-z]"), ''))) {
+        return d;
+      }
+    }
+    for (final e in _districtAliases.entries) {
+      if (hay.contains(e.key) ||
+          squashed.contains(e.key.replaceAll(' ', ''))) {
+        return e.value;
+      }
+    }
+    return null;
+  }
+
+  /// DC অফিস / ট্যাক্স জোনের সার্কুলার হলে যোগ্য জেলার তালিকা, নইলে null।
+  /// এই সার্কুলারগুলো শুধু উল্লেখিত জেলার স্থায়ী বাসিন্দাদের জন্য খোলা।
+  static List<String>? eligibleDistricts(Circular c) {
+    final hay = '${c.orgName} ${c.orgNameBn}'.toLowerCase();
+    final isDc = hay.contains('dc office') ||
+        hay.contains('deputy commissioner') ||
+        hay.contains('জেলা প্রশাসক') ||
+        hay.contains('জেলা প্রশাসন');
+    final isTax = hay.contains('tax zone') ||
+        hay.contains('taxes zone') ||
+        hay.contains('ট্যাক্স জোন') ||
+        hay.contains('কর অঞ্চল');
+    if (!isDc && !isTax) return null;
+    final district = _districtInOrgName(c);
+    if (district == null) return null;
+    if (isDc) return [district];
+    return _taxZoneDistricts[district] ?? [district];
+  }
+
+  /// প্রোফাইলের স্থায়ী জেলা এই সার্কুলারের যোগ্য জেলায় পড়ে কিনা।
+  /// null = জেলা-সীমাবদ্ধ সার্কুলার নয়, অথবা প্রোফাইলে স্থায়ী জেলা দেওয়া নেই।
+  static bool? districtEligible(Circular c, ApplicantProfile profile) {
+    final eligible = eligibleDistricts(c);
+    if (eligible == null) return null;
+    final permanent = profile.get('permanentDistrict');
+    if (permanent.isEmpty) return null;
+    return eligible.any(
+        (d) => d.toLowerCase() == permanent.toLowerCase());
+  }
+
   /// পদটি প্রোফাইলের লক্ষ্য/জেলার সাথে মেলে কিনা।
   /// স্থায়ী জেলা শুধু মিলের কাজে ব্যবহৃত হয় — Home-এ দেখানো হয় না।
   static bool designationMatches(
@@ -217,6 +343,9 @@ class TeletalkService {
     if (profile.targets.isEmpty) return const [];
     final out = <Circular>[];
     for (final c in all) {
+      // DC অফিস / ট্যাক্স জোন: নিজের স্থায়ী জেলার না হলে
+      // "আপনার জন্য" তালিকায় আসবে না (নোটিফিকেশনেও নয়)।
+      if (districtEligible(c, profile) == false) continue;
       final matched = c.designations
           .where((d) => designationMatches(d, c, profile))
           .toList();

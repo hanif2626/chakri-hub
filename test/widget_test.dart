@@ -146,4 +146,40 @@ void main() {
       isNot(NotificationService.stableId('org-2|Food')),
     );
   });
+
+  test('DC office and tax zone filtered by permanent district', () {
+    final profile = ApplicantProfile(
+      id: 'x',
+      target1: 'অফিস সহায়ক',
+      values: {'permanentDistrict': 'Joypurhat'},
+    );
+    Circular org(String id, String name) => Circular(
+          id: id,
+          orgName: name,
+          orgNameBn: '',
+          designations: const [
+            Designation(
+              id: 'd',
+              titleBn: 'অফিস সহায়ক',
+              titleEn: 'Office Support Staff',
+              vacancy: 5,
+              applyUrl: '',
+              detailsUrl: '',
+            ),
+          ],
+        );
+    final dcChandpur = org('c1', 'DC Office Chandpur ( DCCHANDPUR )');
+    final dcJoypurhat = org('c2', 'DC Office Joypurhat');
+    final taxBogra = org('c3', 'Tax Zone- Bogra (TAXBOG)');
+    final taxRajshahi = org('c4', 'Tax Zone- Rajshahi');
+    expect(TeletalkService.eligibleDistricts(dcChandpur), ['Chandpur']);
+    expect(TeletalkService.districtEligible(dcChandpur, profile), false);
+    expect(TeletalkService.districtEligible(dcJoypurhat, profile), true);
+    // বগুড়া ট্যাক্স জোনে জয়পুরহাট যোগ্য, রাজশাহী জোনে নয়।
+    expect(TeletalkService.districtEligible(taxBogra, profile), true);
+    expect(TeletalkService.districtEligible(taxRajshahi, profile), false);
+    final matched = TeletalkService.personalized(
+        [dcChandpur, dcJoypurhat, taxBogra, taxRajshahi], profile);
+    expect(matched.map((c) => c.id), ['c2', 'c3']);
+  });
 }
