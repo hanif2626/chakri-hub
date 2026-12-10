@@ -12,6 +12,7 @@ import '../models/models.dart';
 import '../services/filler_script.dart';
 import '../services/sms_payment_service.dart';
 import '../widgets/admin_whatsapp_button.dart';
+import 'payment_screen.dart';
 
 /// Chrome-এর মতো full-screen ইন-অ্যাপ ব্রাউজার + ধাপে ধাপে ফর্ম ফিলার।
 /// Submit ব্যবহারকারী নিজে করেন; CAPTCHA-তে হাত দেওয়া হয় না।
@@ -671,6 +672,28 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               ),
             if (_payStage != 'paid') ...[
               const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PaymentScreen(
+                      orgName: widget.circular.org,
+                      postTitle: _designation.title,
+                      applyUrl: _designation.applyUrl,
+                      userId: _payUserId,
+                      keyword: _payKeyword,
+                      knownFee: int.tryParse(_payAmount ?? ''),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_2),
+                label: const Text('টেলিটক সিম নেই? এখানে পেমেন্ট করুন'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  textStyle: const TextStyle(
+                      fontSize: 15.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 8),
               AdminWhatsAppButton(
                 applyUrl: _designation.applyUrl,
                 userId: _payUserId,
