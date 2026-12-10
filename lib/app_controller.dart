@@ -174,10 +174,39 @@ class AppController extends ChangeNotifier {
   Future<void> setApplied(String designationId, bool value) async {
     if (value) {
       applied.add(designationId);
+      // সার্কুলার তালিকা থেকে সরে গেলেও ট্র্যাকারে যাতে থাকে, প্রতিষ্ঠান/পদ/
+      // লিংকের snapshot পেমেন্ট রেকর্ডে সেভ রাখি (আগের তথ্য মুছবে না)।
+      for (final circular in circulars) {
+        for (final d in circular.designations) {
+          if (d.id == designationId) {
+            final existing = payments[designationId] ?? {};
+            payments = {
+              ...payments,
+              designationId: {
+                'org': circular.org,
+                'post': d.title,
+                'applyUrl': d.applyUrl,
+                'deadline': circular.deadline?.toIso8601String(),
+                ...existing,
+              },
+            };
+            await store.savePayments(payments);
+          }
+        }
+      }
     } else {
       applied.remove(designationId);
     }
     await store.saveApplied(applied);
+    notifyListeners();
+  }
+
+  /// ট্র্যাকার থেকে পুরোপুরি সরানো (ব্যবহারকারী নিশ্চিত করলেই)।
+  Future<void> removeTrackerEntry(String designationId) async {
+    applied.remove(designationId);
+    payments = {...payments}..remove(designationId);
+    await store.saveApplied(applied);
+    await store.savePayments(payments);
     notifyListeners();
   }
 

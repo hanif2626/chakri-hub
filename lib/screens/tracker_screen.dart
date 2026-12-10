@@ -76,9 +76,11 @@ class _AppliedRow {
 
 List<_AppliedRow> _appliedRows(AppController controller) {
   final rows = <_AppliedRow>[];
+  final seen = <String>{};
   for (final circular in controller.circulars) {
     for (final designation in circular.designations) {
       if (controller.isApplied(designation.id)) {
+        seen.add(designation.id);
         rows.add(_AppliedRow(
           id: designation.id,
           org: circular.org,
@@ -90,6 +92,39 @@ List<_AppliedRow> _appliedRows(AppController controller) {
         ));
       }
     }
+  }
+  // সার্কুলার তালিকা থেকে সরে গেলেও (মেয়াদ শেষ/Teletalk থেকে উধাও)
+  // আবেদন হারাবে না — সেভ করা পেমেন্ট রেকর্ডের snapshot থেকে ফেরত আসবে।
+  for (final entry in controller.payments.entries) {
+    if (seen.contains(entry.key)) continue;
+    final p = entry.value;
+    final hasApplication = controller.isApplied(entry.key) ||
+        (p['userId']?.toString().isNotEmpty ?? false);
+    if (!hasApplication) continue;
+    seen.add(entry.key);
+    rows.add(_AppliedRow(
+      id: entry.key,
+      org: p['org']?.toString() ?? 'প্রতিষ্ঠান',
+      post: p['post']?.toString() ?? 'আবেদন করা পদ',
+      applyUrl: p['applyUrl']?.toString() ?? '',
+      deadline: DateTime.tryParse(p['deadline']?.toString() ?? ''),
+      payment: p,
+      manual: false,
+    ));
+  }
+  // snapshot ছাড়া শুধু Applied চিহ্ন থাকলেও সারি দেখাবে, হারাবে না।
+  for (final id in controller.applied) {
+    if (seen.contains(id)) continue;
+    seen.add(id);
+    rows.add(_AppliedRow(
+      id: id,
+      org: 'প্রতিষ্ঠান',
+      post: 'আবেদন করা পদ',
+      applyUrl: '',
+      deadline: null,
+      payment: controller.paymentOf(id),
+      manual: false,
+    ));
   }
   for (final item in controller.manualApplications) {
     rows.add(_AppliedRow(
@@ -184,11 +219,32 @@ class _ApplicationsTab extends StatelessWidget {
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: 'ট্র্যাকার থেকে সরান',
-                          onPressed: () {
+                          onPressed: () async {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: const Text('ট্র্যাকার থেকে সরাবেন?'),
+                                content: Text(
+                                    '${row.org} — ${row.post}\nUser ID/Passwordসহ রেকর্ড মুছে যাবে।'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, false),
+                                    child: const Text('বাতিল'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, true),
+                                    child: const Text('সরান'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok != true) return;
                             if (row.manual) {
-                              controller.deleteManualApplication(row.id);
+                              await controller.deleteManualApplication(row.id);
                             } else {
-                              controller.setApplied(row.id, false);
+                              await controller.removeTrackerEntry(row.id);
                             }
                           },
                         ),
