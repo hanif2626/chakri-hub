@@ -62,6 +62,7 @@ class ApplicantProfile {
         return _gradKeys.any(has) ? 'Yes' : '';
       case 'mastersApplicable':
         return _mastersKeys.any(has) ? 'Yes' : '';
+      case 'jscGroup':
       case 'sscGroup':
       case 'hscGroup':
         return canonicalGroup(get(key));
@@ -124,6 +125,16 @@ class ApplicantProfile {
       'permanentPostOffice', 'permanentPostCode',
     ]) {
       need(k);
+    }
+    // JSC খুব rare — আংশিক ভরা থাকলেই বাকিগুলো মনে করিয়ে দেবে, আবশ্যিক নয়।
+    const jscKeys = [
+      'jscExam', 'jscGroup', 'jscRoll', 'jscReg', 'jscBoard', 'jscYear',
+      'jscResultType', 'jscGpa',
+    ];
+    if (jscKeys.any(has)) {
+      for (final k in ['jscExam', 'jscRoll', 'jscBoard', 'jscYear']) {
+        need(k);
+      }
     }
     for (final level in ['ssc', 'hsc']) {
       need('${level}Exam');
@@ -206,14 +217,22 @@ class ApplicantProfile {
     ProfileField('presentVillage', 'বর্তমান ঠিকানা — গ্রাম/রোড/বাসা', ''),
     ProfileField('presentPostOffice', 'বর্তমান ঠিকানা — ডাকঘর', ''),
     ProfileField('presentPostCode', 'বর্তমান ঠিকানা — পোস্ট কোড', ''),
-    ProfileField('presentUpazila', 'বর্তমান ঠিকানা — উপজেলা/থানা', ''),
     ProfileField('presentDistrict', 'বর্তমান ঠিকানা — জেলা', ''),
+    ProfileField('presentUpazila', 'বর্তমান ঠিকানা — উপজেলা/থানা', ''),
     ProfileField('permanentCareOf', 'স্থায়ী ঠিকানা — প্রযত্নে (Care of)', ''),
     ProfileField('permanentVillage', 'স্থায়ী ঠিকানা — গ্রাম/রোড/বাসা', ''),
     ProfileField('permanentPostOffice', 'স্থায়ী ঠিকানা — ডাকঘর', ''),
     ProfileField('permanentPostCode', 'স্থায়ী ঠিকানা — পোস্ট কোড', ''),
-    ProfileField('permanentUpazila', 'স্থায়ী ঠিকানা — উপজেলা/থানা', ''),
     ProfileField('permanentDistrict', 'স্থায়ী ঠিকানা — জেলা', ''),
+    ProfileField('permanentUpazila', 'স্থায়ী ঠিকানা — উপজেলা/থানা', ''),
+    ProfileField('jscExam', 'JSC পরীক্ষার নাম', 'J.S.C / J.D.C'),
+    ProfileField('jscGroup', 'JSC গ্রুপ/বিষয়', ''),
+    ProfileField('jscRoll', 'JSC রোল', ''),
+    ProfileField('jscReg', 'JSC রেজিস্ট্রেশন', ''),
+    ProfileField('jscBoard', 'JSC বোর্ড', ''),
+    ProfileField('jscYear', 'JSC পাসের সাল', ''),
+    ProfileField('jscResultType', 'JSC ফলাফলের ধরন', ''),
+    ProfileField('jscGpa', 'JSC GPA/ফলাফলের মান', ''),
     ProfileField('sscExam', 'SSC পরীক্ষার নাম', 'S.S.C / Dakhil'),
     ProfileField('sscGroup', 'SSC গ্রুপ/বিষয়', ''),
     ProfileField('sscRoll', 'SSC রোল', ''),
@@ -308,16 +327,21 @@ class ApplicantProfile {
         ],
         'presentDistrict': districts,
         'permanentDistrict': districts,
+        'jscExam': ['J.S.C', 'J.D.C', 'J.S.C Equivalent', 'J.D.C Equivalent'],
         'sscExam': ['S.S.C', 'Dakhil', 'S.S.C Vocational', 'O Level/Cambridge', 'S.S.C Equivalent', 'Dakhil Vocational'],
         'hscExam': ['H.S.C', 'Alim', 'Business Management', 'Diploma-in-Engineering', 'A Level/Sr. Cambridge', 'H.S.C Equivalent', 'Diploma in Medical Technology', 'H.S.C Vocational', 'H.S.C (BM)', 'Diploma in Pharmacy'],
+        'jscGroup': groups,
         'sscGroup': groups,
         'hscGroup': groups,
+        'jscBoard': boards,
         'sscBoard': boards,
         'hscBoard': ['DIBS (Dhaka)', ...boards],
+        'jscResultType': ['GPA(out of 5)', 'GPA(out of 4)', '1st Division', '2nd Division', '3rd Division', 'Passed'],
         'sscResultType': ['GPA(out of 5)', 'GPA(out of 4)', '1st Division', '2nd Division', '3rd Division'],
         'hscResultType': ['GPA(out of 5)', 'GPA(out of 4)', '1st Division', '2nd Division', '3rd Division', 'Passed'],
         'gradResultType': ['CGPA(out of 4)', 'CGPA(out of 5)', '1st Class', '2nd Class', 'Passed'],
         'mastersResultType': ['CGPA(out of 4)', 'CGPA(out of 5)', '1st Class', '2nd Class', '3rd Class'],
+        'jscYear': years,
         'sscYear': years,
         'hscYear': years,
         'gradYear': years,

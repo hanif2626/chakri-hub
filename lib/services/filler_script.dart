@@ -60,6 +60,7 @@ const _script = r'''
         if(/present|বর্তমান/.test(t)) return 'present';
         if(/masters|মাস্টার্স/.test(t)) return 'masters';
         if(/graduation|স্নাতক/.test(t)) return 'grad';
+        if(/j\.?s\.?c|jsc|j\.?d\.?c|jdc/.test(t)) return 'jsc';
         if(/h\.?s\.?c|hsc/.test(t)) return 'hsc';
         if(/s\.?s\.?c|ssc/.test(t)) return 'ssc';
         prev = prev.previousElementSibling; hops++;
@@ -70,12 +71,27 @@ const _script = r'''
   }
   function levelOf(el){
     var s=((el.name||'')+' '+(el.id||'')+' '+labelText(el)).toLowerCase();
+    // JSC আগে — JSC ঘরে SSC তথ্য কখনো যাবে না, শনাক্তকরণে ভুল চলবে না।
+    if(/jsc|j\.s\.c|jdc|j\.d\.c/.test(s)) return 'jsc';
     if(/masters|মাস্টার্স/.test(s)) return 'masters';
     if(/graduation|স্নাতক|honors|bachelor/.test(s)) return 'grad';
     if(/hsc|h\.s\.c/.test(s)) return 'hsc';
     if(/ssc|s\.s\.c/.test(s)) return 'ssc';
+    if(el.tagName==='SELECT'){
+      var opts='';
+      for(var i=0;i<el.options.length;i++) opts+=' '+(el.options[i].text||'').toLowerCase();
+      if(/j\.s\.c|jsc|j\.d\.c|jdc/.test(opts)) return 'jsc';
+      if(/h\.s\.c|hsc/.test(opts) && !/s\.s\.c/.test(opts.replace(/h\.s\.c/g,''))) return 'hsc';
+      if(/s\.s\.c|ssc/.test(opts)) return 'ssc';
+    }
     var sec = sectionOf(el);
-    return (sec==='ssc'||sec==='hsc'||sec==='grad'||sec==='masters') ? sec : '';
+    return (sec==='jsc'||sec==='ssc'||sec==='hsc'||sec==='grad'||sec==='masters') ? sec : '';
+  }
+  var _pageHasJsc=null;
+  function pageHasJsc(){
+    if(_pageHasJsc!==null) return _pageHasJsc;
+    _pageHasJsc = fields().some(function(el){ return levelOf(el)==='jsc'; });
+    return _pageHasJsc;
   }
   function fire(el){
     el.dispatchEvent(new Event('input',{bubbles:true}));
@@ -148,6 +164,9 @@ const _script = r'''
         } else {
           var lv = levelOf(el);
           if(lv && lv!==def.section) return;
+          // JSC ঘর থাকা পেজে অচেনা শিক্ষা-ঘর অস্পষ্ট — ভুল এড়াতে বসানো হবে না।
+          // JSC-র ঘরে শুধু নিশ্চিত JSC শনাক্ত হলেই বসবে।
+          if(!lv && (def.section==='jsc' || pageHasJsc())) return;
         }
       }
       if(score>bestScore){ bestScore=score; best=el; }
@@ -238,6 +257,14 @@ const _script = r'''
     {key:'permanentPostCode', inputOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — পোস্ট কোড', kw:['post code','postcode'], section:'permanent'},
     {key:'permanentDistrict', selectOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — জেলা', kw:['district','জেলা'], section:'permanent'},
     {key:'permanentUpazila', selectOnly:true, pairOrder:1, bn:'স্থায়ী ঠিকানা — উপজেলা', kw:['upazila','thana','উপজেলা'], section:'permanent', wait:6000},
+    {key:'jscExam', selectOnly:true, optional:true, bn:'JSC পরীক্ষার নাম', kw:['examination'], section:'jsc', wait:800},
+    {key:'jscGroup', selectOnly:true, optional:true, bn:'JSC গ্রুপ', kw:['group','subject'], section:'jsc', wait:3000},
+    {key:'jscRoll', inputOnly:true, optional:true, bn:'JSC রোল', kw:['roll'], section:'jsc', wait:800},
+    {key:'jscReg', inputOnly:true, optional:true, bn:'JSC রেজিস্ট্রেশন', kw:['registration','reg no','reg.'], section:'jsc', wait:800},
+    {key:'jscBoard', selectOnly:true, optional:true, bn:'JSC বোর্ড', kw:['board'], section:'jsc', wait:800},
+    {key:'jscYear', selectOnly:true, optional:true, bn:'JSC পাসের সাল', kw:['passing year','year'], section:'jsc', wait:800},
+    {key:'jscResultType', selectOnly:true, optional:true, bn:'JSC ফলাফলের ধরন', kw:['result'], section:'jsc', wait:800},
+    {key:'jscGpa', inputOnly:true, optional:true, bn:'JSC GPA', kw:['gpa','cgpa','result'], section:'jsc', wait:3000},
     {key:'sscExam', selectOnly:true, bn:'SSC পরীক্ষার নাম', kw:['examination'], section:'ssc'},
     {key:'sscGroup', selectOnly:true, bn:'SSC গ্রুপ', kw:['group','subject'], section:'ssc', wait:6000},
     {key:'sscRoll', inputOnly:true, bn:'SSC রোল', kw:['roll'], section:'ssc'},
@@ -290,7 +317,8 @@ const _script = r'''
     return false;
   }
   (async function(){
-    var todo = DEFS.filter(function(d){ return !!DATA[d.key]; });
+    // সাইটে JSC ঘর না থাকলে (বেশিরভাগ ক্ষেত্রেই) JSC ধাপ পুরো বাদ — অপেক্ষাও নয়, ভুলও নয়।
+    var todo = DEFS.filter(function(d){ return !!DATA[d.key] && (d.section!=='jsc' || pageHasJsc()); });
     var total = todo.length, filled=0, unresolved=[], failed=[];
     post({filled:0,total:total,done:false,unresolved:[]});
     var sameDone=false;

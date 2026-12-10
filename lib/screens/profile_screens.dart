@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../app_controller.dart';
 import 'crop_screen.dart';
+import '../data/upazilas.dart';
 import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 
@@ -435,8 +436,66 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
   }
 
+  Widget _upazilaField(ProfileField f, String districtKey) {
+    final p = widget.profile;
+    final district = p.get(districtKey);
+    final list = upazilasByDistrict[district] ?? const <String>[];
+    final current = p.get(f.key);
+    final opts = [
+      ...list,
+      if (current.isNotEmpty && !list.contains(current)) current,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<String>(
+        value: opts.contains(current) ? current : null,
+        decoration: InputDecoration(
+          labelText: f.label,
+          hintText: district.isEmpty ? 'আগে জেলা বাছুন' : 'উপজেলা বাছুন',
+          border: const OutlineInputBorder(),
+        ),
+        items: opts
+            .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+            .toList(),
+        onChanged: district.isEmpty
+            ? null
+            : (v) => setState(() => p.set(f.key, v ?? '')),
+      ),
+    );
+  }
+
+  void _sameAsPresent() {
+    final p = widget.profile;
+    // টেক্সট ঘরের চলমান লেখাও নিতে হবে (সেভের আগেই চাপা হতে পারে)।
+    String val(String k) => _text[k]?.text.trim() ?? p.get(k);
+    const pairs = {
+      'presentCareOf': 'permanentCareOf',
+      'presentVillage': 'permanentVillage',
+      'presentDistrict': 'permanentDistrict',
+      'presentUpazila': 'permanentUpazila',
+      'presentPostOffice': 'permanentPostOffice',
+      'presentPostCode': 'permanentPostCode',
+    };
+    setState(() {
+      pairs.forEach((from, to) {
+        final v = val(from);
+        p.set(to, v);
+        if (_text[to] != null) _text[to]!.text = v;
+      });
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('বর্তমান ঠিকানাই স্থায়ী ঠিকানায় বসানো হয়েছে')),
+    );
+  }
+
   Widget _field(ProfileField f) {
     if (f.key == 'dob') return _dobField(f);
+    if (f.key == 'presentUpazila') {
+      return _upazilaField(f, 'presentDistrict');
+    }
+    if (f.key == 'permanentUpazila') {
+      return _upazilaField(f, 'permanentDistrict');
+    }
     final p = widget.profile;
     final opts = ApplicantProfile.options[f.key];
     if (opts != null) {
@@ -452,7 +511,20 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           items: opts
               .map((o) => DropdownMenuItem(value: o, child: Text(o)))
               .toList(),
-          onChanged: (v) => setState(() => p.set(f.key, v ?? '')),
+          onChanged: (v) => setState(() {
+            p.set(f.key, v ?? '');
+            // জেলা বদলালে আগের উপজেলা ওই জেলার না হলে মুছে যাবে।
+            final upKey = f.key == 'presentDistrict'
+                ? 'presentUpazila'
+                : f.key == 'permanentDistrict'
+                    ? 'permanentUpazila'
+                    : null;
+            if (upKey != null &&
+                !(upazilasByDistrict[v] ?? const <String>[])
+                    .contains(p.get(upKey))) {
+              p.set(upKey, '');
+            }
+          }),
         ),
       );
     }
@@ -610,18 +682,36 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           _section('বর্তমান ঠিকানা', [
             _field(_f('presentCareOf')),
             _field(_f('presentVillage')),
+            _field(_f('presentDistrict')),
+            _field(_f('presentUpazila')),
             _field(_f('presentPostOffice')),
             _field(_f('presentPostCode')),
-            _field(_f('presentUpazila')),
-            _field(_f('presentDistrict')),
           ]),
           _section('স্থায়ী ঠিকানা', [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                onPressed: _sameAsPresent,
+                icon: const Icon(Icons.content_copy),
+                label: const Text('Same as Present — বর্তমান ঠিকানাই বসান'),
+              ),
+            ),
             _field(_f('permanentCareOf')),
             _field(_f('permanentVillage')),
+            _field(_f('permanentDistrict')),
+            _field(_f('permanentUpazila')),
             _field(_f('permanentPostOffice')),
             _field(_f('permanentPostCode')),
-            _field(_f('permanentUpazila')),
-            _field(_f('permanentDistrict')),
+          ]),
+          _section('JSC (থাকলে — খুব কম সাইটে লাগে)', [
+            _field(_f('jscExam')),
+            _field(_f('jscGroup')),
+            _field(_f('jscRoll')),
+            _field(_f('jscReg')),
+            _field(_f('jscBoard')),
+            _field(_f('jscYear')),
+            _field(_f('jscResultType')),
+            _field(_f('jscGpa')),
           ]),
           _section('SSC', [
             _field(_f('sscExam')),

@@ -180,6 +180,13 @@ class JobHubAutofillService : AutofillService() {
                 if (permanent) "permanentUpazila" else "presentUpazila"
             has("district", "জেলা") ->
                 if (permanent) "permanentDistrict" else "presentDistrict"
+            has("jsc", "j.s.c", "jdc", "j.d.c") && has("roll") -> "jscRoll"
+            has("jsc", "j.s.c", "jdc", "j.d.c") && has("reg") -> "jscReg"
+            has("jsc", "j.s.c", "jdc", "j.d.c") && has("board") -> "jscBoard"
+            has("jsc", "j.s.c", "jdc", "j.d.c") && has("group") -> "jscGroup"
+            has("jsc", "j.s.c", "jdc", "j.d.c") && has("year") -> "jscYear"
+            has("jsc", "j.s.c", "jdc", "j.d.c") && has("gpa", "result") -> "jscGpa"
+            has("jsc", "j.s.c", "jdc", "j.d.c") -> "jscExam"
             has("ssc", "s.s.c") && has("roll") -> "sscRoll"
             has("ssc", "s.s.c") && has("reg") -> "sscReg"
             has("ssc", "s.s.c") && has("board") -> "sscBoard"
