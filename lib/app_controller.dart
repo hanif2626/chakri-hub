@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models/models.dart';
 import 'services/circular_check_service.dart';
+import 'services/backup_service.dart';
 import 'services/profile_store.dart';
 import 'services/teletalk_service.dart';
 
@@ -236,6 +238,23 @@ class AppController extends ChangeNotifier {
     documents = [...documents, doc];
     await store.saveDocuments(documents);
     notifyListeners();
+  }
+
+  /// ব্যাকআপ ফাইল বানানো (ট্র্যাকার, User ID/Password, প্রোফাইলসহ)।
+  Future<File> exportBackup() => BackupService(store).exportToFile();
+
+  /// ব্যাকআপ ফাইল থেকে ফেরত আনা (additive — বিদ্যমান ডেটা মুছে না)।
+  Future<({int applications, int profiles})> importBackup(
+      File file) async {
+    final result = await BackupService(store).importFromFile(file);
+    profiles = await store.loadProfiles();
+    applied = await store.loadApplied();
+    savedCirculars = await store.loadSavedCirculars();
+    payments = await store.loadPayments();
+    documents = await store.loadDocuments();
+    manualApplications = await store.loadManualApplications();
+    notifyListeners();
+    return result;
   }
 
   Future<void> deleteDocument(String id) async {

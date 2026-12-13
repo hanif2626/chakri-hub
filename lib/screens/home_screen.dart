@@ -10,6 +10,7 @@ import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 import '../services/teletalk_service.dart';
 import '../services/theme_settings.dart';
+import '../utils/org_aliases.dart';
 import 'apply_filler_screen.dart';
 import 'pdf_screen.dart';
 
@@ -100,20 +101,15 @@ class _HomeScreenState extends State<HomeScreen> {
             : c.circulars;
   }
 
-  /// সার্চ মেলানোর জন্য লেখা স্বাভাবিক করা (য়-এর দুই রূপ এক করা)।
-  String _norm(String s) =>
-      s.toLowerCase().replaceAll('য়', 'য়').replaceAll('ড়', 'ড়');
-
   bool get _searching => _query.trim().isNotEmpty;
 
   /// পদে মিলে যাওয়া ফল: প্রতিটা পদ আলাদা কার্ডে আসবে।
   List<(Circular, Designation)> _postMatches() {
     if (!_searching) return const [];
-    final q = _norm(_query.trim());
     final out = <(Circular, Designation)>[];
     for (final circular in _base()) {
       for (final d in circular.designations) {
-        if (_norm('${d.titleBn} ${d.titleEn}').contains(q)) {
+        if (matchesSearch('${d.titleBn} ${d.titleEn}', _query)) {
           out.add((circular, d));
         }
       }
@@ -124,10 +120,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// প্রতিষ্ঠানে মিলে যাওয়া ফল: আগের প্রতিষ্ঠান-কার্ডে আসবে।
   List<Circular> _orgMatches() {
     if (!_searching) return _base();
-    final q = _norm(_query.trim());
     return _base()
-        .where((circular) =>
-            _norm('${circular.orgName} ${circular.orgNameBn}').contains(q))
+        .where((circular) => matchesSearch(
+            '${circular.orgName} ${circular.orgNameBn}', _query))
         .toList();
   }
 

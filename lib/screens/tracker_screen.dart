@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_controller.dart';
@@ -21,6 +25,60 @@ class TrackerScreen extends StatefulWidget {
 class _TrackerScreenState extends State<TrackerScreen> {
   AppController get controller => widget.controller;
 
+  Future<void> _exportBackup(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('ব্যাকআপ ফাইল'),
+        content: const Text(
+            'এই ফাইলে আপনার আবেদনের User ID ও Password থাকবে। '
+            'ফাইলটা নিজের Google Drive বা নিরাপদ জায়গায় রাখুন, '
+            'অন্য কাউকে পাঠাবেন না। অ্যাপ আনইনস্টল হলেও এই ফাইল '
+            'থেকে সব ফেরত আনা যাবে।'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('বাতিল')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('ব্যাকআপ নিন')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      final file = await controller.exportBackup();
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
+        subject: 'Job Hub ব্যাকআপ',
+      ));
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('ব্যাকআপ হয়নি: $e')));
+      }
+    }
+  }
+
+  Future<void> _importBackup(BuildContext context) async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.any);
+    final path = picked?.files.single.path;
+    if (path == null || !context.mounted) return;
+    try {
+      final r = await controller.importBackup(File(path));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'ব্যাকআপ ফিরেছে ✅ আবেদন ${r.applications}টি, প্রোফাইল ${r.profiles}টি')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('ফেরত আনা যায়নি: $e')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -28,6 +86,32 @@ class _TrackerScreenState extends State<TrackerScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('ট্র্যাকার'),
+          actions: [
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.backup_outlined),
+              tooltip: 'ব্যাকআপ',
+              onSelected: (v) {
+                if (v == 'export') _exportBackup(context);
+                if (v == 'import') _importBackup(context);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'export',
+                  child: ListTile(
+                    leading: Icon(Icons.upload_file_outlined),
+                    title: Text('ব্যাকআপ নিন (ফাইল সেভ/শেয়ার)'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'import',
+                  child: ListTile(
+                    leading: Icon(Icons.download_outlined),
+                    title: Text('ব্যাকআপ ফেরত আনুন'),
+                  ),
+                ),
+              ],
+            ),
+          ],
           bottom: const TabBar(
             isScrollable: false,
             tabAlignment: TabAlignment.fill,
