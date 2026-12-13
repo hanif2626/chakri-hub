@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final out = <(Circular, Designation)>[];
     for (final circular in _base()) {
       for (final d in circular.designations) {
-        if (matchesSearch('${d.titleBn} ${d.titleEn}', _query)) {
+        if (matchesSearchAuto('${d.titleBn} ${d.titleEn}', _query)) {
           out.add((circular, d));
         }
       }
@@ -121,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Circular> _orgMatches() {
     if (!_searching) return _base();
     return _base()
-        .where((circular) => matchesSearch(
+        .where((circular) => matchesSearchAuto(
             '${circular.orgName} ${circular.orgNameBn}', _query))
         .toList();
   }
