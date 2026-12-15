@@ -11,7 +11,6 @@ import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/filler_script.dart';
 import '../services/sms_payment_service.dart';
-import '../widgets/admin_whatsapp_button.dart';
 import 'payment_screen.dart';
 
 /// Chrome-এর মতো full-screen ইন-অ্যাপ ব্রাউজার + ধাপে ধাপে ফর্ম ফিলার।
@@ -103,6 +102,20 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
         setState(() => _hasOwnSim = prefs.getBool('has_teletalk_sim') ?? false);
       }
     });
+    // Back করে বেরিয়ে আবার ঢুকলেও SMS পেমেন্ট option হারাবে না:
+    // এই সার্কুলারের কোনো পদের ফি বাকি থাকলে সেভ করা User ID/
+    // keyword থেকে পেমেন্ট কার্ড আবার দেখাই। ফি দেওয়া হয়ে গেলে নয়।
+    for (final d in widget.circular.designations) {
+      final rec = widget.controller.paymentOf(d.id);
+      final uid = rec?['userId']?.toString() ?? '';
+      if (uid.isNotEmpty && rec?['paid'] != true) {
+        _resolvedDesignation = d;
+        _payUserId = uid;
+        _payKeyword = rec?['keyword']?.toString() ?? '';
+        _payDeadline = rec?['feeDeadline']?.toString();
+        break;
+      }
+    }
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
@@ -723,11 +736,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                       fontSize: 15.5, fontWeight: FontWeight.bold),
                 ),
               ),
-              const SizedBox(height: 8),
-              AdminWhatsAppButton(
-                applyUrl: _designation.applyUrl,
-                userId: _payUserId,
-              ),
+              // SMS পেমেন্টের জায়গায় WhatsApp option আসবে না —
+              // ফি-সহযোগিতার WhatsApp শুধু পেমেন্ট স্ক্রিনে থাকবে।
             ],
           ],
         ),
