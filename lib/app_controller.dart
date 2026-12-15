@@ -248,6 +248,18 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// হাতে যোগ করা আবেদনের তথ্য হালনাগাদ (যেমন ফি দেওয়ার পর
+  /// Password ও paid অবস্থা বসানো)।
+  Future<void> updateManualApplication(
+      String id, Map<String, dynamic> fields) async {
+    manualApplications = [
+      for (final m in manualApplications)
+        if (m['id'] == id) {...m, ...fields} else m,
+    ];
+    await store.saveManualApplications(manualApplications);
+    notifyListeners();
+  }
+
   Future<void> deleteManualApplication(String id) async {
     manualApplications =
         manualApplications.where((e) => e['id'] != id).toList();

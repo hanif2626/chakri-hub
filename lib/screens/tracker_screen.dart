@@ -225,7 +225,8 @@ List<_AppliedRow> _appliedRows(AppController controller) {
   return rows;
 }
 
-void _openAdmit(BuildContext context, _AppliedRow row,
+void _openAdmit(BuildContext context, AppController controller,
+    _AppliedRow row,
     {bool appliedForm = false}) {
   Navigator.of(context).push(MaterialPageRoute(
     builder: (_) => AdmitScreen(
@@ -235,6 +236,13 @@ void _openAdmit(BuildContext context, _AppliedRow row,
       userId: row.payment?['userId']?.toString(),
       password: row.payment?['password']?.toString(),
       appliedForm: appliedForm,
+      // ফি বাকি থাকলে Applied Form পেজেই পেমেন্টের অপশন আসবে।
+      controller: controller,
+      designationId: row.id,
+      manual: row.manual,
+      paid: row.payment?['paid'] == true,
+      keyword: row.payment?['keyword']?.toString(),
+      feeDeadline: row.payment?['feeDeadline']?.toString(),
     ),
   ));
 }
@@ -342,7 +350,7 @@ class _ApplicationsTab extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
-                                    onPressed: () => _openAdmit(context, row,
+                                    onPressed: () => _openAdmit(context, controller, row,
                                         appliedForm: true),
                                     icon: const Icon(Icons.description_outlined),
                                     label: const Text('Applied Form'),
@@ -354,7 +362,8 @@ class _ApplicationsTab extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: FilledButton.icon(
-                                    onPressed: () => _openAdmit(context, row),
+                                    onPressed: () =>
+                                        _openAdmit(context, controller, row),
                                     icon: const Icon(Icons.badge),
                                     label: const Text('অ্যাডমিট কার্ড'),
                                     style: FilledButton.styleFrom(
@@ -537,7 +546,8 @@ class _AdmitTab extends StatelessWidget {
                     },
                   ),
                   trailing: FilledButton(
-                    onPressed: () => _openAdmit(context, row),
+                    onPressed: () =>
+                                        _openAdmit(context, controller, row),
                     child: const Text('অ্যাডমিট'),
                   ),
                 ),
