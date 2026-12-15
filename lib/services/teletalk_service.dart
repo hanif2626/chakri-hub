@@ -82,22 +82,41 @@ class TeletalkService {
   // পর্যন্ত loop চালাতে হয়; 40 পেজ নিরাপত্তা cap (৮০০ পদ পর্যন্ত)।
   Future<List<Circular>> _fetchAll({int maxPages = 40}) async {
     final byOrg = <String, List<Map<String, dynamic>>>{};
-    var total = 0;
-    var seen = 0;
-    for (var page = 1; page <= maxPages; page++) {
+
+    Future<List<dynamic>> fetchPage(int page) async {
       final body = await _get('$_api?page=$page&limit=100&org=1');
       final m = Map<String, dynamic>.from(jsonDecode(body) as Map);
-      total = (m['count'] as num?)?.toInt() ?? total;
-      final list = (m['govtJobs'] as List?) ?? const [];
-      if (list.isEmpty) break;
+      return (m['govtJobs'] as List?) ?? const [];
+    }
+
+    // প্রথম পেজ থেকে মোট সংখ্যা জেনে বাকি পেজ একসাথে (batch ধরে) আনি —
+    // একটার পর একটা আনলে ধীর নেটে অনেক মিনিট লেগে যেত।
+    final firstBody = await _get('$_api?page=1&limit=100&org=1');
+    final firstMap = Map<String, dynamic>.from(jsonDecode(firstBody) as Map);
+    final total = (firstMap['count'] as num?)?.toInt() ?? 0;
+    final firstList = (firstMap['govtJobs'] as List?) ?? const [];
+    final pageSize = firstList.isEmpty ? 20 : firstList.length;
+    var pages = total > 0 ? (total / pageSize).ceil() : 1;
+    if (pages > maxPages) pages = maxPages;
+    if (pages < 1) pages = 1;
+
+    final allLists = <List<dynamic>>[firstList];
+    const batch = 5;
+    for (var start = 2; start <= pages; start += batch) {
+      final end = start + batch - 1 > pages ? pages : start + batch - 1;
+      final results = await Future.wait([
+        for (var p = start; p <= end; p++) fetchPage(p),
+      ]);
+      allLists.addAll(results);
+    }
+
+    for (final list in allLists) {
       for (final e in list) {
         final job = Map<String, dynamic>.from(e as Map);
         final orgKey =
             '${job['organization_id'] ?? ''}|${job['org_name'] ?? ''}';
         byOrg.putIfAbsent(orgKey, () => []).add(job);
-        seen++;
       }
-      if (total > 0 && seen >= total) break;
     }
 
     final circulars = <Circular>[];
@@ -286,10 +305,45 @@ class TeletalkService {
     return null;
   }
 
-  /// DC অফিস / ট্যাক্স জোনের সার্কুলার হলে যোগ্য জেলার তালিকা, নইলে null।
-  /// এই সার্কুলারগুলো শুধু উল্লেখিত জেলার স্থায়ী বাসিন্দাদের জন্য খোলা।
+  /// বিভাগ অনুযায়ী জেলা (বিভাগীয় কমিশনারের সার্কুলারের জন্য)।
+  static const _divisionDistricts = <String, List<String>>{
+    'Dhaka': [
+      'Dhaka', 'Gazipur', 'Narayanganj', 'Narsingdi', 'Munshiganj',
+      'Manikganj', 'Tangail', 'Kishoreganj', 'Faridpur', 'Gopalganj',
+      'Madaripur', 'Rajbari', 'Shariatpur',
+    ],
+    'Chattogram': [
+      'Chattogram', "Cox's Bazar", 'Rangamati', 'Khagrachhari', 'Bandarban',
+      'Cumilla', 'Brahmanbaria', 'Chandpur', 'Noakhali', 'Lakshmipur',
+      'Feni',
+    ],
+    'Rajshahi': [
+      'Rajshahi', 'Chapai Nawabganj', 'Naogaon', 'Natore', 'Bogura',
+      'Joypurhat', 'Pabna', 'Sirajganj',
+    ],
+    'Khulna': [
+      'Khulna', 'Bagerhat', 'Satkhira', 'Jashore', 'Narail', 'Magura',
+      'Jhenaidah', 'Kushtia', 'Chuadanga', 'Meherpur',
+    ],
+    'Barishal': [
+      'Barishal', 'Barguna', 'Bhola', 'Jhalakathi', 'Patuakhali', 'Pirojpur',
+    ],
+    'Sylhet': ['Sylhet', 'Habiganj', 'Moulvibazar', 'Sunamganj'],
+    'Rangpur': [
+      'Rangpur', 'Dinajpur', 'Gaibandha', 'Kurigram', 'Lalmonirhat',
+      'Nilphamari', 'Panchagarh', 'Thakurgaon',
+    ],
+    'Mymensingh': ['Mymensingh', 'Jamalpur', 'Netrokona', 'Sherpur'],
+  };
+
+  /// DC অফিস / বিভাগীয় কমিশনার / ট্যাক্স জোনের সার্কুলার হলে যোগ্য
+  /// জেলার তালিকা, নইলে null। এই সার্কুলারগুলো শুধু উল্লেখিত
+  /// জেলা/বিভাগের স্থায়ী বাসিন্দাদের জন্য খোলা।
   static List<String>? eligibleDistricts(Circular c) {
     final hay = '${c.orgName} ${c.orgNameBn}'.toLowerCase();
+    final isDivisional = hay.contains('divisional commissioner') ||
+        hay.contains('বিভাগীয় কমিশনার') ||
+        hay.contains('বিভাগীয় প্রশাসন');
     final isDc = hay.contains('dc office') ||
         hay.contains('deputy commissioner') ||
         hay.contains('জেলা প্রশাসক') ||
@@ -298,9 +352,19 @@ class TeletalkService {
         hay.contains('taxes zone') ||
         hay.contains('ট্যাক্স জোন') ||
         hay.contains('কর অঞ্চল');
-    if (!isDc && !isTax) return null;
+    if (!isDc && !isTax && !isDivisional) return null;
     final district = _districtInOrgName(c);
     if (district == null) return null;
+    if (isDivisional) {
+      // নামে বিভাগের সদর জেলা থাকে (যেমন রাজশাহী) — সেই বিভাগের সব জেলা।
+      // সদর না মিললে ওই জেলা যে বিভাগে পড়ে সেই বিভাগ ধরি।
+      final direct = _divisionDistricts[district];
+      if (direct != null) return direct;
+      for (final e in _divisionDistricts.entries) {
+        if (e.value.contains(district)) return e.value;
+      }
+      return [district];
+    }
     if (isDc) return [district];
     return _taxZoneDistricts[district] ?? [district];
   }

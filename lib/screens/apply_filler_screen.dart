@@ -88,6 +88,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   String? _payPin;
   String? _payAmount;
   String? _payPassword;
+  bool _hasOwnSim = false;
   Timer? _payTimer;
   final _pinController = TextEditingController();
 
@@ -97,6 +98,11 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   void initState() {
     super.initState();
     _urlText = widget.url;
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) {
+        setState(() => _hasOwnSim = prefs.getBool('has_teletalk_sim') ?? false);
+      }
+    });
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
@@ -110,8 +116,12 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
       ..addJavaScriptChannel(
         'FieldFocus',
         onMessageReceived: (m) {
-          // হাতে পূরণ শুরু হলে নিচের বার লুকিয়ে জায়গা ছেড়ে দিই।
-          if (mounted && !_barHidden) setState(() => _barHidden = true);
+          // ৯৭–৯৯% পূরণের পর field-এ click করলে বার লুকিয়ে জায়গা
+          // ছেড়ে দিই (বাকি ঘর হাতে পূরণ/Submit-এর জন্য)।
+          // তার আগে বার থাকে, যাতে পূরণের অগ্রগতি দেখা যায়।
+          if (mounted && !_barHidden && _percent >= 97) {
+            setState(() => _barHidden = true);
+          }
         },
       )
       ..setNavigationDelegate(
@@ -498,6 +508,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             .map((e) => e.toString())
             .toList();
         if (_done) _filling = false;
+        // ফর্ম ১০০% পূরণ হলে বার নিজে লুকিয়ে যাবে।
+        if (_percent >= 100) _barHidden = true;
       });
     } catch (_) {
       // ভুল বার্তা উপেক্ষা — ফিলার চলতে থাকবে।
@@ -671,6 +683,24 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                 ],
               ),
             if (_payStage != 'paid') ...[
+              // নিজস্ব টেলিটক SIM থাকলে টিক দিন — তখন নিচের
+              // পেমেন্ট/সহযোগিতার বাটন আর দরকার নেই, লুকিয়ে যাবে।
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _hasOwnSim,
+                onChanged: (v) async {
+                  setState(() => _hasOwnSim = v ?? false);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('has_teletalk_sim', _hasOwnSim);
+                },
+                title: const Text('আমার নিজস্ব টেলিটক SIM আছে'),
+                subtitle: _hasOwnSim
+                    ? const Text('✓ নিজের SIM দিয়েই SMS-এ ফি দিন')
+                    : null,
+              ),
+            ],
+            if (_payStage != 'paid' && !_hasOwnSim) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
@@ -821,7 +851,10 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                   ),
                 ),
               ),
-            if (_barHidden && _payUserId == null && !_isPreview)
+            if (_barHidden &&
+                _percent < 100 &&
+                _payUserId == null &&
+                !_isPreview)
               Align(
                 alignment: Alignment.centerRight,
                 child: Padding(

@@ -32,8 +32,11 @@ Future<void> main() async {
     await MobileAds.instance.initialize();
   } catch (_) {}
   try {
-    await NotificationService.initialize();
-    await registerCircularCheckTask();
+    // permission ডায়ালগ/background সেটআপে আটকে গেলেও অ্যাপ খুলবে।
+    await NotificationService.initialize()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
+    await registerCircularCheckTask()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
   } catch (_) {
     // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }
@@ -221,11 +224,20 @@ class _RootScreenState extends State<RootScreen> {
   }
 
   Future<void> _init() async {
-    final updateFuture = UpdateService().checkForUpdate();
-    await _controller.load();
-    _setupDone = await _controller.store.isSetupDone();
-    _update = await updateFuture;
-    if (mounted) setState(() => _updateChecked = true);
+    // কোনো ধাপ ব্যর্থ/ধীর হলেও splash spinner-এ আটকে থাকা যাবে না —
+    // শেষ পর্যন্ত হোম খুলবেই।
+    try {
+      final updateFuture = UpdateService()
+          .checkForUpdate()
+          .timeout(const Duration(seconds: 6), onTimeout: () => null);
+      await _controller.load();
+      _setupDone = await _controller.store.isSetupDone();
+      _update = await updateFuture;
+    } catch (_) {
+      _update = null;
+    } finally {
+      if (mounted) setState(() => _updateChecked = true);
+    }
     // নোটিফিকেশন থেকে অ্যাপ খুললে সেই সার্কুলারে যাই।
     _handleNotificationPayload(NotificationService.launchPayload);
   }

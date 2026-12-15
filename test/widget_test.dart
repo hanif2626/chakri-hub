@@ -182,4 +182,34 @@ void main() {
         [dcChandpur, dcJoypurhat, taxBogra, taxRajshahi], profile);
     expect(matched.map((c) => c.id), ['c2', 'c3']);
   });
+
+  test('divisional commissioner filtered by own division', () {
+    final profile = ApplicantProfile(
+      id: 'x',
+      target1: 'অফিস সহায়ক',
+      values: {'permanentDistrict': 'Joypurhat'},
+    );
+    Circular org(String id, String name, String nameBn) => Circular(
+          id: id,
+          orgName: name,
+          orgNameBn: nameBn,
+          designations: const [
+            Designation(
+              id: 'd',
+              titleBn: 'অফিস সহায়ক',
+              titleEn: 'Office Support Staff',
+              vacancy: 5,
+              applyUrl: '',
+              detailsUrl: '',
+            ),
+          ],
+        );
+    // জয়পুরহাট রাজশাহী বিভাগে — রাজশাহীরটা মিলবে, খুলনারটা নয়।
+    final rajshahi = org('c1', 'Divisional Commissioner, Rajshahi', '');
+    final khulna = org('c2', '', 'বিভাগীয় কমিশনারের কার্যালয়, খুলনা');
+    expect(TeletalkService.districtEligible(rajshahi, profile), true);
+    expect(TeletalkService.districtEligible(khulna, profile), false);
+    expect(TeletalkService.eligibleDistricts(rajshahi),
+        containsAll(['Rajshahi', 'Joypurhat', 'Bogura']));
+  });
 }

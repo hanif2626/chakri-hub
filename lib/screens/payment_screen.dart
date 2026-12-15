@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/admin_whatsapp_button.dart';
@@ -6,8 +7,18 @@ import '../widgets/admin_whatsapp_button.dart';
 /// আবেদন ফি → সার্ভিসসহ মোট পেমেন্ট।
 const feeToTotal = <int, int>{56: 70, 112: 130, 168: 190};
 
-/// টেলিটক সিম না থাকলে QR পেমেন্ট স্ক্রিন।
-/// TallyPay Bangla QR পেলে [_qrPlaceholder]-এর জায়গায় আসল QR ছবি বসবে।
+/// TallyPay থেকে পেলে এখানে বসবে:
+/// ১) [paymentLink] — সবচেয়ে ভালো পথ। নিজের ফোনের স্ক্রিনের QR
+///    নিজের ফোনে scan করা যায় না, কিন্তু লিংকে চাপ দিলেই বিকাশ/
+///    রকেট/নগদ অ্যাপ খুলে সরাসরি পেমেন্ট করা যায়।
+/// ২) [merchantNumber] — লিংক না চললে নম্বর copy করে অ্যাপে
+///    পেমেন্টের বিকল্প পথ।
+const paymentLink = '';
+const merchantNumber = '';
+
+/// টেলিটক সিম না থাকলে ফি পেমেন্ট স্ক্রিন।
+/// প্রধান পথ payment link, QR শুধু অন্য ফোন থেকে scan বা
+/// gallery থেকে আপলোডের জন্য।
 class PaymentScreen extends StatefulWidget {
   final String orgName;
   final String postTitle;
@@ -100,7 +111,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 const Text(
-                    'QR স্ক্যান করে পেমেন্ট করুন — আবেদন ফি আমরাই জমা দিয়ে দেব।',
+                    'নিচের বাটনে চাপ দিয়েই পেমেন্ট করুন — আবেদন ফি আমরাই জমা দিয়ে দেব।',
                     style: TextStyle(color: Colors.white70, fontSize: 13.5)),
                 const SizedBox(height: 12),
                 Container(
@@ -182,7 +193,69 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           const SizedBox(height: 18),
 
-          // QR জায়গা (TallyPay QR এলে এখানে বসবে)
+          // প্রধান পথ: payment link (নিজের ফোনেই চাপ দিয়ে পেমেন্ট)।
+          // নিজের স্ক্রিনের QR নিজের ফোনে scan করা যায় না বলে
+          // QR-এর উপর নির্ভর করা যাবে না।
+          FilledButton.icon(
+            onPressed: paymentLink.isEmpty
+                ? null
+                : () => launchUrl(Uri.parse(paymentLink),
+                    mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.open_in_new),
+            label: Text(paymentLink.isEmpty
+                ? 'পেমেন্ট লিংক শীঘ্রই আসছে'
+                : 'পেমেন্ট করুন — ৳$_total'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              textStyle:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: merchantNumber.isEmpty
+                      ? null
+                      : () async {
+                          await Clipboard.setData(
+                              const ClipboardData(text: merchantNumber));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('নম্বর copy হয়েছে')),
+                            );
+                          }
+                        },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: Text(merchantNumber.isEmpty
+                      ? 'নম্বর শীঘ্রই আসছে'
+                      : 'নম্বর copy করুন'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(
+                        ClipboardData(text: '$_total'));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('টাকার পরিমাণ copy হয়েছে')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: Text('৳$_total copy করুন'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // QR জায়গা (TallyPay QR এলে এখানে বসবে) — অন্য ফোন থেকে
+          // scan, অথবা screenshot নিয়ে বিকাশ অ্যাপের gallery থেকে আপলোড।
           Center(child: _qrPlaceholder(theme)),
           const SizedBox(height: 10),
           const Center(
@@ -209,10 +282,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          _step(1, 'বিকাশ / রকেট / নগদ অ্যাপ খুলে QR স্ক্যান করুন'),
+          _step(1, 'উপরের “পেমেন্ট করুন” বাটনে চাপ দিন — বিকাশ / রকেট / নগদ অ্যাপ নিজে খুলবে'),
           _step(2, 'মোট ৳$_total পেমেন্ট করুন'),
-          _step(3, 'পেমেন্ট শেষে নিচের বাটনে WhatsApp-এ জানান'),
-          _step(4, 'ফি জমা হলে User ID ও Password WhatsApp-এ পেয়ে যাবেন'),
+          _step(3,
+              'লিংক না চললে: QR-এর screenshot নিয়ে বিকাশ অ্যাপে QR scan → gallery থেকে ছবি দিন, অথবা অন্য ফোন দিয়ে scan করুন (নিজের স্ক্রিন নিজের ফোনে scan হয় না)'),
+          _step(4, 'পেমেন্ট শেষে নিচের বাটনে WhatsApp-এ জানান'),
+          _step(5, 'ফি জমা হলে User ID ও Password WhatsApp-এ পেয়ে যাবেন'),
           const SizedBox(height: 20),
 
           FilledButton.icon(

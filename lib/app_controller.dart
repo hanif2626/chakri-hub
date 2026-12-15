@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,10 @@ class AppController extends ChangeNotifier {
         : ApplicantProfile(id: 'p1', isDefault: true);
   }
 
+  /// শুধু লোকাল ডেটা লোড করে — নেটওয়ার্কের জন্য অ্যাপ খোলা আটকায় না।
+  /// সেভ করা সার্কুলার সঙ্গে সঙ্গে দেখায়, লাইভ সার্কুলার background-এ আসে।
+  /// (আগে পুরো সার্কুলার নামা শেষ না হলে splash-এ spinner ঘুরতেই থাকত,
+  /// ধীর নেটে সেটা অনেক মিনিট — build 85-এ ফোনে আটকে গিয়েছিল।)
   Future<void> load() async {
     profiles = await store.loadProfiles();
     applied = await store.loadApplied();
@@ -44,10 +49,11 @@ class AppController extends ChangeNotifier {
     documents = await store.loadDocuments();
     manualApplications = await store.loadManualApplications();
     circularNotifications = await store.circularNotificationsEnabled();
+    circulars = await store.loadCircularsCache();
     loaded = true;
     notifyListeners();
-    await _applyFeeSuccess();
-    await refreshCirculars();
+    unawaited(_applyFeeSuccess());
+    unawaited(refreshCirculars());
   }
 
   /// ফি সফল হওয়ার SMS এলে পদটি নিজে থেকে Applied হয়ে যায়,
@@ -109,15 +115,24 @@ class AppController extends ChangeNotifier {
   Future<void> refreshCirculars() async {
     circularsLoading = true;
     notifyListeners();
-    final result = await teletalk.loadCirculars();
-    circulars = result.circulars;
-    circularsNote = result.note;
-    circularsLoading = false;
-    notifyListeners();
-    if (result.note == null) {
-      // লাইভ ডেটা এসেছে — নতুন সার্কুলার থাকলে নোটিফিকেশনও যাবে,
-      // নইলে "দেখা" হয়ে গিয়ে পরে আর খবর পাওয়া যেত না।
-      await CircularCheckService().processFetched(result.circulars, notify: true);
+    try {
+      final result = await teletalk.loadCirculars();
+      circulars = result.circulars;
+      circularsNote = result.note;
+      circularsLoading = false;
+      notifyListeners();
+      if (result.note == null) {
+        // লাইভ ডেটা এসেছে — নতুন সার্কুলার থাকলে নোটিফিকেশনও যাবে,
+        // নইলে "দেখা" হয়ে গিয়ে পরে আর খবর পাওয়া যেত না।
+        // নোটিফিকেশন ধাপ ব্যর্থ হলেও অ্যাপ আটকাবে না।
+        try {
+          await CircularCheckService()
+              .processFetched(result.circulars, notify: true);
+        } catch (_) {}
+      }
+    } catch (_) {
+      circularsLoading = false;
+      notifyListeners();
     }
   }
 

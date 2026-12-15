@@ -33,8 +33,8 @@ Future<void> openAdminWhatsApp({
   final id = userId?.trim() ?? '';
   final head = [if (code.isNotEmpty) code, if (id.isNotEmpty) id].join(' ');
   final text = head.isEmpty
-      ? 'আবেদনে সহযোগিতা প্রয়োজন'
-      : '$head\nআবেদনে সহযোগিতা প্রয়োজন';
+      ? 'ফি জমা দিতে সহযোগিতা করুন'
+      : '$head\nফি জমা দিতে সহযোগিতা করুন';
   final uri = Uri.parse(
       'https://wa.me/$adminWhatsAppNumber?text=${Uri.encodeComponent(text)}');
   await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -51,7 +51,7 @@ class AdminWhatsAppButton extends StatelessWidget {
     return OutlinedButton.icon(
       onPressed: () => openAdminWhatsApp(applyUrl: applyUrl, userId: userId),
       icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
-      label: const Text('টেলিটক সিম নেই? অ্যাডমিনের সাথে যোগাযোগ করুন'),
+      label: const Text('ফি জমা দিতে সহযোগিতা করুন'),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(48),
         side: const BorderSide(color: Color(0xFF25D366)),

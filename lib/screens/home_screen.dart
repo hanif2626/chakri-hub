@@ -212,12 +212,22 @@ class _HomeScreenState extends State<HomeScreen> {
       circular.designations.any((d) => widget.controller.isApplied(d.id)) ||
       _manualMatches(circular);
 
-  /// আবেদন করা সার্কুলার তালিকার একদম নিচে — বাতিল/লুকানো নয়, শুধু নিচে।
+  /// DC / বিভাগীয় কমিশনার / Tax Zone — নিজের জেলা-বিভাগ না মিললে
+  /// সবার একদম নিচে (আবেদন করাগুলোরও নিচে)। লুকানো নয়, শুধু নিচে।
+  int _districtRank(Circular c) =>
+      TeletalkService.districtEligible(
+                  c, widget.controller.defaultProfile) ==
+              false
+          ? 2
+          : 0;
+
+  /// আবেদন করা সার্কুলার নিচে, জেলা/বিভাগ না-মেলাগুলো একদম নিচে।
   List<Circular> _appliedLast(List<Circular> list) {
+    int rank(Circular c) =>
+        _districtRank(c) + (_isAppliedCircular(c) ? 1 : 0);
     final indexed = list.asMap().entries.toList()
       ..sort((a, b) {
-        final r = (_isAppliedCircular(a.value) ? 1 : 0)
-            .compareTo(_isAppliedCircular(b.value) ? 1 : 0);
+        final r = rank(a.value).compareTo(rank(b.value));
         return r != 0 ? r : a.key.compareTo(b.key);
       });
     return indexed.map((e) => e.value).toList();
@@ -225,10 +235,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<(Circular, Designation)> _appliedPostsLast(
       List<(Circular, Designation)> list) {
+    int rank((Circular, Designation) e) =>
+        _districtRank(e.$1) +
+        (_isAppliedDesignation(e.$1, e.$2) ? 1 : 0);
     final indexed = list.asMap().entries.toList()
       ..sort((a, b) {
-        final r = (_isAppliedDesignation(a.value.$1, a.value.$2) ? 1 : 0)
-            .compareTo(_isAppliedDesignation(b.value.$1, b.value.$2) ? 1 : 0);
+        final r = rank(a.value).compareTo(rank(b.value));
         return r != 0 ? r : a.key.compareTo(b.key);
       });
     return indexed.map((e) => e.value).toList();
@@ -250,9 +262,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _districtWarning(Circular circular) {
     final eligible = TeletalkService.eligibleDistricts(circular);
     if (eligible == null) return const SizedBox.shrink();
-    final names = eligible
-        .map((d) => TeletalkService.districtBn[d] ?? d)
-        .join(', ');
+    // বিভাগের তালিকা লম্বা হলে সব নাম না লিখে সংখ্যা দেখাই।
+    final names = eligible.length > 4
+        ? 'নিজ বিভাগের ${bnNum(eligible.length)}টি'
+        : eligible.map((d) => TeletalkService.districtBn[d] ?? d).join(', ');
     final profile = widget.controller.defaultProfile;
     final ok = TeletalkService.districtEligible(circular, profile);
     final String text;
