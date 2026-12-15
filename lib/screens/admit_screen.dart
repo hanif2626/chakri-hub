@@ -69,6 +69,13 @@ class _AdmitScreenState extends State<AdmitScreen> {
   String _payStage = ''; // '' | waitingPin | confirm | waitingDone | paid
   String? _payAmount;
   bool _hasOwnSim = false;
+
+  /// পেমেন্ট কার্ড ডিফল্টে গোটানো (এক লাইনের বার) — পুরো কার্ড
+  /// খোলা থাকলে তথ্য কার্ডসহ উপরের অংশই স্ক্রিনের অর্ধেকের বেশি
+  /// খেয়ে ফেলত, WebView-র পেজটা নিচে চাপা পড়ে Submit ঘর
+  /// দেখাই যেত না (Column-এর উপরের অংশ scroll হয় না)।
+  /// "ফি দিন" চাপলে খুলবে; SMS ধাপ শুরু হলে নিজে থেকে খোলা থাকবে।
+  bool _payExpanded = false;
   Timer? _payTimer;
   final _pinController = TextEditingController();
 
@@ -390,6 +397,7 @@ class _AdmitScreenState extends State<AdmitScreen> {
             _payAmount = pin.amount;
             _pinController.text = pin.pin;
             _payStage = 'confirm';
+            _payExpanded = true;
           });
         }
         final ok = SmsPaymentService.parseSuccessSms(body);
@@ -437,7 +445,10 @@ class _AdmitScreenState extends State<AdmitScreen> {
           'pending_fee_designation', widget.designationId!);
     }
     await SmsPaymentService.drainBodies();
-    setState(() => _payStage = 'waitingPin');
+    setState(() {
+      _payStage = 'waitingPin';
+      _payExpanded = true;
+    });
     _startPayPolling();
     await _sendSmsOrOpen('$_keyword ${widget.userId}');
   }
@@ -451,34 +462,83 @@ class _AdmitScreenState extends State<AdmitScreen> {
   }
 
   Widget _paymentCard(ThemeData theme) {
+    // গোটানো অবস্থা: এক লাইনের বার — পেজটা পুরো দেখা যাবে,
+    // ফি দিতে চাইলে "ফি দিন" চাপলেই কার্ড খুলবে।
+    if (!_payExpanded && _payStage == '') {
+      return Card(
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        child: InkWell(
+          onTap: () => setState(() => _payExpanded = true),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded,
+                    color: Colors.orange, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'ফি এখনো বাকি'
+                    '${widget.feeDeadline != null ? ' — শেষ সময়: ${widget.feeDeadline}' : ''}',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                FilledButton(
+                  onPressed: () => setState(() => _payExpanded = true),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: const Text('ফি দিন'),
+                ),
+                const Icon(Icons.expand_more),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'ফি এখনো বাকি — এখান থেকেই দিন',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+            InkWell(
+              onTap: () => setState(() => _payExpanded = false),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'ফি এখনো বাকি — এখান থেকেই দিন',
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const Icon(Icons.expand_less),
+                ],
+              ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
-              'User ID: ${widget.userId}'
-              '${widget.feeDeadline != null ? '\nফি দেওয়ার শেষ সময়: ${widget.feeDeadline}' : ''}'
-              '\nসময় পেরিয়ে গেলে আবেদন বাতিল হয়ে যাবে।',
-              style: theme.textTheme.bodyMedium,
+              '${widget.feeDeadline != null ? 'শেষ সময়: ${widget.feeDeadline}। ' : ''}'
+              'সময় পেরিয়ে গেলে আবেদন বাতিল হয়ে যাবে।',
+              style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             if (_payStage == '')
               FilledButton.icon(
                 onPressed: _keyword.isEmpty ? null : _payStep1,
                 icon: const Icon(Icons.sms),
                 label: const Text('SMS দিয়ে ফি দিন (16222)'),
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50)),
+                    minimumSize: const Size.fromHeight(44)),
               )
             else if (_payStage == 'waitingPin')
               const Row(
@@ -505,7 +565,7 @@ class _AdmitScreenState extends State<AdmitScreen> {
                 label: Text(
                     'নিশ্চিত করুন${_payAmount != null ? ' — ৳$_payAmount কাটবে' : ''}'),
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50)),
+                    minimumSize: const Size.fromHeight(44)),
               ),
             ] else if (_payStage == 'waitingDone')
               const Row(
@@ -521,6 +581,8 @@ class _AdmitScreenState extends State<AdmitScreen> {
                 ],
               ),
             CheckboxListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _hasOwnSim,
@@ -551,7 +613,7 @@ class _AdmitScreenState extends State<AdmitScreen> {
                 icon: const Icon(Icons.qr_code_2),
                 label: const Text('টেলিটক সিম নেই? এখানে পেমেন্ট করুন'),
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
+                  minimumSize: const Size.fromHeight(44),
                   textStyle: const TextStyle(
                       fontSize: 15.5, fontWeight: FontWeight.bold),
                 ),
@@ -585,8 +647,10 @@ class _AdmitScreenState extends State<AdmitScreen> {
       body: Column(
         children: [
           Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: ListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.badge),
               title: Text('${widget.org} — ${widget.post}'),
               subtitle: Text([
