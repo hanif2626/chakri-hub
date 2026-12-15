@@ -28,6 +28,12 @@ class AppController extends ChangeNotifier {
   bool circularNotifications = true;
   bool loaded = false;
 
+  /// বিজ্ঞাপন চলবে কিনা। প্রোফাইল লোড শেষ না হওয়া পর্যন্ত বন্ধ
+  /// (লোডের আগেই ad request গিয়ে মালিকের ফোনে বিজ্ঞাপন এসে
+  /// যেতে পারে), আর Hanif Sarder-এর প্রোফাইল থাকলে পুরোপুরি বন্ধ।
+  bool get adsEnabled =>
+      loaded && !profiles.any((p) => p.isAdFreeOwnerProfile);
+
   ApplicantProfile get defaultProfile {
     for (final p in profiles) {
       if (p.isDefault) return p;

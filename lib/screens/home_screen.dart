@@ -881,9 +881,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 6, 12, 10),
-            child: AdBanner(),
+          // Hanif Sarder-এর প্রোফাইল থাকলে বিজ্ঞাপনের জায়গাটাই
+          // থাকবে না — banner তৈরি/লোডই হবে না। প্রোফাইল লোড
+          // শেষ হলেই ListenableBuilder আবার যাচাই করে।
+          ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => widget.controller.adsEnabled
+                ? const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 6, 12, 10),
+                    child: AdBanner(),
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
         ),

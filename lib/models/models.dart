@@ -34,6 +34,37 @@ class ApplicantProfile {
   List<String> get targets =>
       [target1, target2].where((t) => t.trim().isNotEmpty).toList();
 
+  /// মালিকের (Hanif Sarder) প্রোফাইল কিনা — এই প্রোফাইল থাকলে
+  /// কোনো বিজ্ঞাপন দেখানো/লোড করা হবে না (নিজের বিজ্ঞাপনে
+  /// ভুল করে ক্লিক পড়ার ঝুঁকি এড়াতে)। নাম ইংরেজি/বাংলা,
+  /// প্রোফাইলের নাম, Md./Mohammad উপসর্গসহ মিলিয়ে দেখা হয়।
+  bool get isAdFreeOwnerProfile {
+    for (final raw in [get('nameEn'), profileName]) {
+      final tokens = normalizeOption(raw)
+          .split(' ')
+          .where((t) => t.isNotEmpty)
+          .toList();
+      while (tokens.isNotEmpty &&
+          const {'md', 'mohammad', 'muhammad', 'mohammed', 'mst'}
+              .contains(tokens.first)) {
+        tokens.removeAt(0);
+      }
+      for (var i = 0; i + 1 < tokens.length; i++) {
+        if (tokens[i] == 'hanif' &&
+            const {'sarder', 'sardar', 'sordar'}.contains(tokens[i + 1])) {
+          return true;
+        }
+      }
+    }
+    for (final raw in [get('nameBn'), profileName]) {
+      final n = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (n.contains('হানিফ সরদার') || n.contains('হানিফ সর্দার')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static const hasKeys = ['nidHas', 'birthRegHas', 'passportHas'];
   static const _gradKeys = [
     'gradExam', 'gradUniversity', 'gradSubject', 'gradYear',

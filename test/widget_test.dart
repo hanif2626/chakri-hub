@@ -32,6 +32,26 @@ void main() {
     expect(back.targets, ['কম্পিউটার অপারেটর']);
   });
 
+  test('Hanif Sarder profile is ad-free, others are not', () {
+    ApplicantProfile named(String nameEn, {String nameBn = ''}) =>
+        ApplicantProfile(
+          id: 'x',
+          values: {'nameEn': nameEn, 'nameBn': nameBn},
+        );
+    expect(named('Hanif Sarder').isAdFreeOwnerProfile, true);
+    expect(named('MD. HANIF SARDER').isAdFreeOwnerProfile, true);
+    expect(named('Mohammad Hanif Sarder').isAdFreeOwnerProfile, true);
+    expect(named('', nameBn: 'হানিফ সরদার').isAdFreeOwnerProfile, true);
+    expect(
+      ApplicantProfile(id: 'x', profileName: 'Hanif Sarder')
+          .isAdFreeOwnerProfile,
+      true,
+    );
+    expect(named('Rahim Uddin').isAdFreeOwnerProfile, false);
+    expect(named('Hanif Uddin').isAdFreeOwnerProfile, false);
+    expect(named('').isAdFreeOwnerProfile, false);
+  });
+
   test('missing labels lists empty required fields by name only', () {
     final p = ApplicantProfile(id: 'x');
     final missing = p.missingTeletalkLabels();
