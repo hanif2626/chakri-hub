@@ -3,22 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/admin_whatsapp_button.dart';
+import '../widgets/tallypay_qr.dart';
 
 /// আবেদন ফি → সার্ভিসসহ মোট পেমেন্ট।
 const feeToTotal = <int, int>{56: 70, 112: 130, 168: 190};
 
-/// TallyPay থেকে পেলে এখানে বসবে:
-/// ১) [paymentLink] — সবচেয়ে ভালো পথ। নিজের ফোনের স্ক্রিনের QR
-///    নিজের ফোনে scan করা যায় না, কিন্তু লিংকে চাপ দিলেই বিকাশ/
-///    রকেট/নগদ অ্যাপ খুলে সরাসরি পেমেন্ট করা যায়।
-/// ২) [merchantNumber] — লিংক না চললে নম্বর copy করে অ্যাপে
-///    পেমেন্টের বিকল্প পথ।
-const paymentLink = '';
-const merchantNumber = '';
+/// TallyPay Bangla QR অ্যাকাউন্ট (SH Hub) — QR ছবি নয়,
+/// widgets/tallypay_qr.dart-এ matrix আকারে বসানো।
+/// নিজের ফোনের স্ক্রিনের QR নিজের ফোনে scan করা যায় না বলে
+/// পথ হলো: screenshot নিয়ে বিকাশ/রকেট/নগদ অ্যাপের QR scan-এ
+/// gallery থেকে ছবি দেওয়া, অথবা অন্য ফোন দিয়ে scan করা।
+const merchantName = 'SH Hub';
+const merchantNumber = '01788196143';
 
 /// টেলিটক সিম না থাকলে ফি পেমেন্ট স্ক্রিন।
-/// প্রধান পথ payment link, QR শুধু অন্য ফোন থেকে scan বা
-/// gallery থেকে আপলোডের জন্য।
+/// প্রধান পথ TallyPay Bangla QR (screenshot → gallery scan,
+/// অথবা অন্য ফোন থেকে scan)।
 class PaymentScreen extends StatefulWidget {
   final String orgName;
   final String postTitle;
@@ -111,7 +111,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 const Text(
-                    'নিচের বাটনে চাপ দিয়েই পেমেন্ট করুন — আবেদন ফি আমরাই জমা দিয়ে দেব।',
+                    'নিচের QR দিয়ে পেমেন্ট করুন — আবেদন ফি আমরাই জমা দিয়ে দেব।',
                     style: TextStyle(color: Colors.white70, fontSize: 13.5)),
                 const SizedBox(height: 12),
                 Container(
@@ -193,45 +193,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           const SizedBox(height: 18),
 
-          // প্রধান পথ: payment link (নিজের ফোনেই চাপ দিয়ে পেমেন্ট)।
+          // প্রধান পথ: TallyPay Bangla QR।
           // নিজের স্ক্রিনের QR নিজের ফোনে scan করা যায় না বলে
-          // QR-এর উপর নির্ভর করা যাবে না।
-          FilledButton.icon(
-            onPressed: paymentLink.isEmpty
-                ? null
-                : () => launchUrl(Uri.parse(paymentLink),
-                    mode: LaunchMode.externalApplication),
-            icon: const Icon(Icons.open_in_new),
-            label: Text(paymentLink.isEmpty
-                ? 'পেমেন্ট লিংক শীঘ্রই আসছে'
-                : 'পেমেন্ট করুন — ৳$_total'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              textStyle:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
+          // screenshot → gallery scan-এর নির্দেশনা QR-এর নিচেই।
+          Center(child: _qrCard(theme)),
+          const SizedBox(height: 10),
+          const Center(
+            child: Text('Bangla QR — বিকাশ / রকেট / নগদ সব অ্যাপ থেকে চলবে',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w600)),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: merchantNumber.isEmpty
-                      ? null
-                      : () async {
-                          await Clipboard.setData(
-                              const ClipboardData(text: merchantNumber));
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('নম্বর copy হয়েছে')),
-                            );
-                          }
-                        },
+                  onPressed: () async {
+                    await Clipboard.setData(
+                        const ClipboardData(text: merchantNumber));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('নম্বর copy হয়েছে')),
+                      );
+                    }
+                  },
                   icon: const Icon(Icons.copy, size: 18),
-                  label: Text(merchantNumber.isEmpty
-                      ? 'নম্বর শীঘ্রই আসছে'
-                      : 'নম্বর copy করুন'),
+                  label: const Text('নম্বর copy করুন'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -254,16 +241,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           const SizedBox(height: 18),
 
-          // QR জায়গা (TallyPay QR এলে এখানে বসবে) — অন্য ফোন থেকে
-          // scan, অথবা screenshot নিয়ে বিকাশ অ্যাপের gallery থেকে আপলোড।
-          Center(child: _qrPlaceholder(theme)),
-          const SizedBox(height: 10),
-          const Center(
-            child: Text('Bangla QR — সব অ্যাপ থেকে পেমেন্ট চলবে',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          const SizedBox(height: 14),
-
           // পেমেন্ট মাধ্যম
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -282,10 +259,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          _step(1, 'উপরের “পেমেন্ট করুন” বাটনে চাপ দিন — বিকাশ / রকেট / নগদ অ্যাপ নিজে খুলবে'),
-          _step(2, 'মোট ৳$_total পেমেন্ট করুন'),
+          _step(1,
+              'উপরের QR-এর screenshot নিন (নিজের স্ক্রিন নিজের ফোনে scan হয় না)'),
+          _step(2,
+              'বিকাশ / রকেট / নগদ অ্যাপে QR scan খুলে gallery থেকে screenshot-টা দিন — অথবা অন্য ফোন দিয়ে সরাসরি scan করুন'),
           _step(3,
-              'লিংক না চললে: QR-এর screenshot নিয়ে বিকাশ অ্যাপে QR scan → gallery থেকে ছবি দিন, অথবা অন্য ফোন দিয়ে scan করুন (নিজের স্ক্রিন নিজের ফোনে scan হয় না)'),
+              'নামে “SH Hub” দেখে মোট ৳$_total পেমেন্ট করুন'),
           _step(4, 'পেমেন্ট শেষে নিচের বাটনে WhatsApp-এ জানান'),
           _step(5, 'ফি জমা হলে User ID ও Password WhatsApp-এ পেয়ে যাবেন'),
           const SizedBox(height: 20),
@@ -329,14 +308,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _qrPlaceholder(ThemeData theme) {
+  Widget _qrCard(ThemeData theme) {
     return Container(
-      width: 230,
-      height: 230,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: theme.colorScheme.primary, width: 2),
+        border: Border.all(color: const Color(0xFFC62828), width: 2),
         boxShadow: [
           BoxShadow(
               color: Colors.black.withValues(alpha: 0.08),
@@ -345,16 +323,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.qr_code_2,
-              size: 110, color: theme.colorScheme.primary.withValues(alpha: 0.55)),
-          const SizedBox(height: 8),
-          const Text('QR কোড শীঘ্রই আসছে',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 3),
-          const Text('TallyPay Bangla QR',
-              style: TextStyle(color: Colors.grey, fontSize: 12.5)),
+          const TallyPayQr(size: 250),
+          const SizedBox(height: 10),
+          const Text('01788 196 143',
+              style: TextStyle(
+                  color: Color(0xFFC62828),
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5)),
+          const SizedBox(height: 2),
+          const Text('$merchantName • TallyPay',
+              style: TextStyle(color: Colors.black54, fontSize: 13.5)),
         ],
       ),
     );
