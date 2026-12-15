@@ -54,6 +54,26 @@ class TeletalkService {
     }
   }
 
+  /// হালকা চেক: শুধু প্রথম পেজ এনে মোট পদের সংখ্যা ও প্রথম পেজের
+  /// পদগুলোর আইডি দেয়। ধীর নেটে সব পেজ নামানোর বদলে background
+  /// চেকে আগে এটা দিয়ে দেখা হয় কিছু বদলেছে কিনা। ব্যর্থ হলে null।
+  Future<({int total, Set<String> firstPageIds})?> fetchCircularProbe() async {
+    try {
+      final body = await _get('$_api?page=1&limit=100&org=1');
+      final m = Map<String, dynamic>.from(jsonDecode(body) as Map);
+      final total = (m['count'] as num?)?.toInt() ?? 0;
+      final list = (m['govtJobs'] as List?) ?? const [];
+      final ids = <String>{
+        for (final e in list)
+          ((e as Map)['job_id'] ?? '').toString(),
+      }..remove('');
+      if (total == 0 && ids.isEmpty) return null;
+      return (total: total, firstPageIds: ids);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// সার্কুলার আনে। ফেরত: (তালিকা, নোট) — নোট থাকলে UI-তে ছোট করে দেখায়।
   Future<({List<Circular> circulars, String? note})> loadCirculars() async {
     try {

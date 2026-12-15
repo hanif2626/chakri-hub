@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'app_controller.dart';
 import 'screens/apply_filler_screen.dart';
@@ -240,6 +241,54 @@ class _RootScreenState extends State<RootScreen> {
     }
     // নোটিফিকেশন থেকে অ্যাপ খুললে সেই সার্কুলারে যাই।
     _handleNotificationPayload(NotificationService.launchPayload);
+    _maybePromptBattery();
+  }
+
+  /// Battery "No restrictions" চালু না থাকলে দিনে একবার মনে করিয়ে
+  /// দিই — নইলে Vivo-র battery সাশ্রয় background চেক আটকে দেয় আর
+  /// অ্যাপ বন্ধ থাকলে নোটিফিকেশন আসে না। চালু হয়ে গেলে আর নয়।
+  Future<void> _maybePromptBattery() async {
+    try {
+      if (!mounted || _update != null || !_setupDone) return;
+      if (!await _controller.store.circularNotificationsEnabled()) return;
+      final status = await Permission.ignoreBatteryOptimizations.status;
+      if (status.isGranted) return;
+      final last = await _controller.store.loadBatteryPromptAt();
+      if (last != null &&
+          DateTime.now().difference(last) < const Duration(days: 1)) {
+        return;
+      }
+      await _controller.store.saveBatteryPromptAt(DateTime.now());
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('অ্যাপ বন্ধ থাকলেও নোটিফিকেশন পেতে'),
+          content: const Text(
+            'ফোনের battery সাশ্রয় background চেক আটকে দিলে অ্যাপ বন্ধ '
+            'থাকা অবস্থায় নতুন সার্কুলারের নোটিফিকেশন আসবে না।\n\n'
+            'এক ট্যাপে battery-তে "No restrictions" চালু করুন। '
+            'সাথে autostart-ও চালু রাখুন: Settings → Apps → Job Hub '
+            'থেকে (Vivo-তে iManager → Autostart manager)।',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('পরে'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                try {
+                  await Permission.ignoreBatteryOptimizations.request();
+                } catch (_) {}
+              },
+              child: const Text('No restrictions চালু করুন'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {}
   }
 
   @override

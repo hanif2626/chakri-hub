@@ -13,6 +13,9 @@ class ProfileStore {
   static const _seenDesignationsKey = 'seen_designation_ids_v1';
   static const _seenInitializedKey = 'seen_initialized_v1';
   static const _circularNotificationsKey = 'circular_notifications_v1';
+  static const _lastCircularTotalKey = 'last_circular_total_v1';
+  static const _lastFullCheckAtKey = 'last_full_circular_check_at_v1';
+  static const _batteryPromptAtKey = 'battery_prompt_at_v1';
   static const _paymentsKey = 'payments_v1';
   static const _savedCircularsKey = 'saved_circulars_v1';
   static const _manualApplicationsKey = 'manual_applications_v1';
@@ -186,5 +189,40 @@ class ProfileStore {
   Future<void> setCircularNotificationsEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_circularNotificationsKey, value);
+  }
+
+  /// হালকা background চেকের জন্য: শেষবার দেখা মোট পদের সংখ্যা।
+  Future<int?> loadLastCircularTotal() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_lastCircularTotalKey);
+  }
+
+  Future<void> saveLastCircularTotal(int total) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastCircularTotalKey, total);
+  }
+
+  /// শেষ পূর্ণ (সব পেজ) চেকের সময় — দিনে অন্তত একবার পূর্ণ চেক হয়।
+  Future<DateTime?> loadLastFullCheckAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_lastFullCheckAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> saveLastFullCheckAt(DateTime at) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastFullCheckAtKey, at.millisecondsSinceEpoch);
+  }
+
+  /// Battery "No restrictions" চালুর অনুরোধ শেষবার কখন দেখানো হয়েছে।
+  Future<DateTime?> loadBatteryPromptAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_batteryPromptAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> saveBatteryPromptAt(DateTime at) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_batteryPromptAtKey, at.millisecondsSinceEpoch);
   }
 }

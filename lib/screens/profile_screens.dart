@@ -9,6 +9,7 @@ import 'crop_screen.dart';
 import '../data/upazilas.dart';
 import '../models/models.dart';
 import '../services/autofill_status_service.dart';
+import '../widgets/battery_card.dart';
 
 const teletalkGreen = Color(0xFF009444);
 
@@ -44,7 +45,7 @@ class ProfileListScreen extends StatelessWidget {
                 ),
                 title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
                 subtitle: const Text(
-                  'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলার এলে জানিয়ে দেব',
+                  'যেকোনো নতুন সার্কুলার এলে জানিয়ে দেব — অ্যাপ বন্ধ থাকলেও',
                 ),
                 value: controller.circularNotifications,
                 onChanged: (v) async {
@@ -57,6 +58,8 @@ class ProfileListScreen extends StatelessWidget {
                 },
               ),
             ),
+            const SizedBox(height: 12),
+            const BatteryCard(),
             const SizedBox(height: 12),
             Card(
               child: Padding(

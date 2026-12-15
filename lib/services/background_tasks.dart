@@ -11,22 +11,32 @@ import 'notification_service.dart';
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     if (task != CircularCheckService.taskName) return true;
+    WidgetsFlutterBinding.ensureInitialized();
+    var ok = false;
     try {
-      WidgetsFlutterBinding.ensureInitialized();
       await NotificationService.initialize();
-      await CircularCheckService().checkNow(notify: true);
-      await AdmitCheckService().checkNow();
-      await NoticeService().checkNewResults();
-      return true;
+      // হালকা probe-ভিত্তিক চেক; নেটওয়ার্ক ব্যর্থ হলে false আসে,
+      // তখন WorkManager backoff দিয়ে আবার চেষ্টা করে।
+      ok = await CircularCheckService().checkBackground();
     } catch (_) {
-      // ব্যর্থ হলে WorkManager পরে আবার চেষ্টা করবে।
-      return false;
+      ok = false;
     }
+    // অ্যাডমিট/রেজাল্ট চেক আলাদা — একটা ব্যর্থ হলেও অন্যটা চলবে,
+    // আর সার্কুলার চেকের retry সিদ্ধান্ত এগুলোর উপর নির্ভর করে না।
+    try {
+      await AdmitCheckService().checkNow();
+    } catch (_) {}
+    try {
+      await NoticeService().checkNewResults();
+    } catch (_) {}
+    return ok;
   });
 }
 
 /// প্রতি ঘণ্টায় (ইন্টারনেট থাকলে) নতুন সার্কুলার চেকের কাজ নিবন্ধন করে।
 /// অ্যাপ চালু হলেই ডাকা হয়; আগের নিবন্ধন থাকলে হালনাগাদ হয়।
+/// ব্যর্থ হলে পরের ঘণ্টা পর্যন্ত অপেক্ষা নয় — exponential backoff-এ
+/// (১০ মিনিট থেকে শুরু) আবার চেষ্টা হয়।
 Future<void> registerCircularCheckTask() async {
   await Workmanager().initialize(callbackDispatcher);
   await Workmanager().registerPeriodicTask(
@@ -35,5 +45,7 @@ Future<void> registerCircularCheckTask() async {
     frequency: const Duration(hours: 1),
     constraints: Constraints(networkType: NetworkType.connected),
     existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+    backoffPolicy: BackoffPolicy.exponential,
+    backoffPolicyDelay: const Duration(minutes: 10),
   );
 }

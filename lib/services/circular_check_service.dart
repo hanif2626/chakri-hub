@@ -93,6 +93,54 @@ class CircularCheckService {
     final live = await TeletalkService(store).fetchLiveCirculars();
     if (live == null) return const [];
     await store.saveCircularsCache(live);
+    await store.saveLastFullCheckAt(DateTime.now());
     return processFetched(live, notify: notify);
+  }
+
+  /// Background চেক (অ্যাপ বন্ধ থাকলেও প্রতি ঘণ্টায়)।
+  ///
+  /// আগে প্রতিবার সব পেজ নামানো হতো — ধীর নেটে ব্যর্থ হয়ে ওই
+  /// রাউন্ডের নোটিফিকেশন চুপচাপ মিস যেত। এখন আগে হালকা probe
+  /// (শুধু প্রথম পেজ): মোট সংখ্যা আগের মতোই থাকলে ও প্রথম পেজে
+  /// নতুন পদ না থাকলে পূর্ণ তালিকা নামানোই হয় না। বদল থাকলে
+  /// (বা দিনে অন্তত একবার) পূর্ণ চেক হয়।
+  ///
+  /// ফেরত false মানে নেটওয়ার্ক ব্যর্থ — WorkManager backoff দিয়ে
+  /// আবার চেষ্টা করবে, পরের ঘণ্টা পর্যন্ত অপেক্ষা নয়।
+  Future<bool> checkBackground() async {
+    final store = ProfileStore();
+    final service = TeletalkService(store);
+
+    // ধীর নেটে একবার ব্যর্থ হলেই হাল ছাড়া নয় — অল্প ব্যবধানে retry।
+    ({int total, Set<String> firstPageIds})? probe;
+    for (var attempt = 0; attempt < 3 && probe == null; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(Duration(seconds: attempt * 5));
+      }
+      probe = await service.fetchCircularProbe();
+    }
+    if (probe == null) return false;
+
+    final seenInitialized = await store.isSeenInitialized();
+    final lastTotal = await store.loadLastCircularTotal();
+    final lastFull = await store.loadLastFullCheckAt();
+    final fullDue = lastFull == null ||
+        DateTime.now().difference(lastFull) > const Duration(hours: 20);
+
+    if (seenInitialized && !fullDue && lastTotal == probe.total) {
+      final seen = await store.loadSeenDesignationIds();
+      if (probe.firstPageIds.every(seen.contains)) {
+        // কিছু বদলায়নি — হালকা চেকেই শেষ।
+        return true;
+      }
+    }
+
+    final live = await service.fetchLiveCirculars();
+    if (live == null) return false;
+    await store.saveCircularsCache(live);
+    await store.saveLastCircularTotal(probe.total);
+    await store.saveLastFullCheckAt(DateTime.now());
+    await processFetched(live, notify: true);
+    return true;
   }
 }
