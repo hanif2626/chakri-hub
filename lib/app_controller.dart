@@ -115,9 +115,9 @@ class AppController extends ChangeNotifier {
     circularsLoading = false;
     notifyListeners();
     if (result.note == null) {
-      // লাইভ ডেটা এসেছে — ব্যবহারকারী অ্যাপেই দেখছেন, তাই নোটিফিকেশন
-      // ছাড়াই "দেখা" তালিকা হালনাগাদ হয়।
-      await CircularCheckService().processFetched(result.circulars, notify: false);
+      // লাইভ ডেটা এসেছে — নতুন সার্কুলার থাকলে নোটিফিকেশনও যাবে,
+      // নইলে "দেখা" হয়ে গিয়ে পরে আর খবর পাওয়া যেত না।
+      await CircularCheckService().processFetched(result.circulars, notify: true);
     }
   }
 

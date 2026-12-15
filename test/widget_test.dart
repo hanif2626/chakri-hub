@@ -93,7 +93,7 @@ void main() {
   );
 
   test(
-    'new circular detection only flags unseen personalized designations',
+    'new circular detection flags every unseen designation',
     () {
       final profile = ApplicantProfile(id: 'x', target1: 'অফিস সহায়ক');
       final all = [
@@ -104,19 +104,19 @@ void main() {
         ]),
         makeCircular('c2', [makeDesignation('d4', 'গাড়ি চালক')]),
       ];
-      // d1 আগেই দেখা — শুধু d2 নতুন; d3/d4 লক্ষ্যের সাথে মেলে না।
+      // d1 আগেই দেখা — বাকি সবই নতুন, লক্ষ্যের সাথে মিলুক বা না মিলুক।
       final hits = CircularCheckService.detectNew(all, profile, {'d1'});
-      expect(hits.length, 1);
+      expect(hits.length, 2);
       expect(hits.first.circular.id, 'c1');
-      expect(hits.first.newDesignations.map((d) => d.id), ['d2']);
+      expect(hits.first.newDesignations.map((d) => d.id), ['d2', 'd3']);
       // সব দেখা থাকলে কিছুই নতুন নয়।
       expect(
         CircularCheckService.detectNew(all, profile, {'d1', 'd2', 'd3', 'd4'}),
         isEmpty,
       );
-      // লক্ষ্য না থাকলে personalized খালি — নোটিফিকেশন আসবে না।
+      // লক্ষ্য না থাকলেও নতুন সার্কুলারের নোটিফিকেশন আসবে।
       final noTarget = ApplicantProfile(id: 'y');
-      expect(CircularCheckService.detectNew(all, noTarget, {}), isEmpty);
+      expect(CircularCheckService.detectNew(all, noTarget, {}).length, 2);
     },
   );
 

@@ -4,7 +4,7 @@ import '../models/models.dart';
 import '../utils/bn.dart';
 import 'circular_check_service.dart';
 
-/// লোকাল নোটিফিকেশন: নতুন personalized সার্কুলার এলে জানিয়ে দেয়।
+/// লোকাল নোটিফিকেশন: নতুন সার্কুলার এলে জানিয়ে দেয়।
 /// নোটিফিকেশনে চাপ দিলে payload [tappedPayload]-এ আসে; অ্যাপ বন্ধ থাকা
 /// অবস্থায় নোটিফিকেশন থেকে খুললে payload [launchPayload]-এ থাকে।
 class NotificationService {
@@ -39,11 +39,16 @@ class NotificationService {
     }
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
+    // Android 13+: permission না থাকলে নোটিফিকেশন চুপচাপ আটকে যায়।
+    // চালু না থাকলে এখানেই চাওয়া হয় (background-এ ব্যর্থ হলেও ক্ষতি নেই)।
+    try {
+      await android?.requestNotificationsPermission();
+    } catch (_) {}
     await android?.createNotificationChannel(
       const AndroidNotificationChannel(
         channelId,
         'নতুন সার্কুলার',
-        description: 'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলারের খবর',
+        description: 'নতুন সার্কুলার এলে তার খবর',
         importance: Importance.high,
       ),
     );
@@ -55,7 +60,7 @@ class NotificationService {
       android: AndroidNotificationDetails(
         channelId,
         'নতুন সার্কুলার',
-        channelDescription: 'আপনার লক্ষ্যের সাথে মিলে যাওয়া নতুন সার্কুলারের খবর',
+        channelDescription: 'নতুন সার্কুলার এলে তার খবর',
         importance: Importance.high,
         priority: Priority.high,
         styleInformation: BigTextStyleInformation(bigText),
@@ -107,7 +112,7 @@ class NotificationService {
   static Future<void> showSummary(List<NewCircularHit> hits) async {
     final orgs = hits.map((h) => h.circular.org).toSet().join(', ');
     final body =
-        'আপনার জন্য ${bnNum(hits.length)}টি নতুন সার্কুলার এসেছে: $orgs';
+        '${bnNum(hits.length)}টি নতুন সার্কুলার এসেছে: $orgs';
     await _plugin.show(
       id: _summaryId,
       title: 'নতুন সার্কুলার এসেছে',

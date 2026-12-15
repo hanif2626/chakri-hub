@@ -10,11 +10,12 @@ class NewCircularHit {
   const NewCircularHit(this.circular, this.newDesignations);
 }
 
-/// নতুন personalized সার্কুলার শনাক্তকরণ।
+/// নতুন সার্কুলার শনাক্তকরণ।
 ///
-/// মিল খোঁজার নিয়ম হুবহু Home-এর "আপনার জন্য" তালিকার মতোই
-/// ([TeletalkService.personalized]): প্রোফাইলের লক্ষ্য পদ ১/২-এর কীওয়ার্ড
-/// + স্থায়ী জেলা (জেলা শুধু মিলের কাজে — Home-এ দেখানো হয় না)।
+/// যেকোনো নতুন সার্কুলার এলেই নোটিফিকেশন যাবে — শুধু প্রোফাইলের
+/// লক্ষ্য পদের সাথে মিললেই নয়। (আগে personalized মিল ছাড়া
+/// নোটিফিকেশন আসত না বলে বেশিরভাগ নতুন সার্কুলারই চুপচাপ
+/// পেরিয়ে যেত।)
 ///
 /// "দেখা" হিসাব পদের (designation) আইডি ধরে রাখা হয়, তাই একই
 /// প্রতিষ্ঠানের সার্কুলারে নতুন পদ যোগ হলেও ধরা পড়ে। প্রথম চেকে সব
@@ -29,14 +30,14 @@ class CircularCheckService {
           for (final d in c.designations) d.id,
       };
 
-  /// personalized সার্কুলারগুলোর মধ্যে যেসব পদ আগে দেখা হয়নি।
+  /// সব সার্কুলারের মধ্যে যেসব পদ আগে দেখা হয়নি।
   static List<NewCircularHit> detectNew(
     List<Circular> all,
     ApplicantProfile profile,
     Set<String> seenDesignationIds,
   ) {
     final hits = <NewCircularHit>[];
-    for (final c in TeletalkService.personalized(all, profile)) {
+    for (final c in all) {
       final fresh = c.designations
           .where((d) => !seenDesignationIds.contains(d.id))
           .toList();
@@ -52,7 +53,7 @@ class CircularCheckService {
     return profiles.first;
   }
 
-  /// লাইভ থেকে আনা সার্কুলার প্রসেস করে: নতুন personalized থাকলে ফেরত দেয়,
+  /// লাইভ থেকে আনা সার্কুলার প্রসেস করে: নতুন সার্কুলার থাকলে ফেরত দেয়,
   /// [notify] সত্য হলে (ও সেটিংসে চালু থাকলে) নোটিফিকেশন দেখায়।
   /// "দেখা" তালিকা সবসময় হালনাগাদ হয় — অ্যাপ খোলা অবস্থায় সার্কুলার
   /// দেখে ফেললে পরে আর নোটিফিকেশন আসবে না।
