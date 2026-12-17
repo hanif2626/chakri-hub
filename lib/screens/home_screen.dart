@@ -14,7 +14,7 @@ import '../utils/org_aliases.dart';
 import 'apply_filler_screen.dart';
 import 'pdf_screen.dart';
 
-/// AdMob banner (এখন Google-এর টেস্ট বিজ্ঞাপন; আসল ID পরে বসবে)।
+/// AdMob banner (আসল Banner ID বসানো হয়েছে)।
 class AdBanner extends StatefulWidget {
   const AdBanner({super.key});
 
@@ -30,7 +30,7 @@ class _AdBannerState extends State<AdBanner> {
   void initState() {
     super.initState();
     _ad = BannerAd(
-      adUnitId: 'ca-app-pub-3940256099942544/6300978111',
+      adUnitId: 'ca-app-pub-7005895250293542/7292095134',
       size: AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(
