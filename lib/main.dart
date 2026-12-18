@@ -267,7 +267,7 @@ class _RootScreenState extends State<RootScreen> {
           content: const Text(
             'ফোনের battery সাশ্রয় background চেক আটকে দিলে অ্যাপ বন্ধ '
             'থাকা অবস্থায় নতুন সার্কুলারের নোটিফিকেশন আসবে না।\n\n'
-            'এক ট্যাপে battery-তে "No restrictions" চালু করুন। '
+            'অ্যাপ সেটিংসে Battery অংশে "No restrictions" বেছে নিন। '
             'সাথে autostart-ও চালু রাখুন: Settings → Apps → Job Hub '
             'থেকে (Vivo-তে iManager → Autostart manager)।',
           ),
@@ -280,10 +280,10 @@ class _RootScreenState extends State<RootScreen> {
               onPressed: () async {
                 Navigator.of(dialogContext).pop();
                 try {
-                  await Permission.ignoreBatteryOptimizations.request();
+                  await openAppSettings();
                 } catch (_) {}
               },
-              child: const Text('No restrictions চালু করুন'),
+              child: const Text('অ্যাপ সেটিংস খুলুন'),
             ),
           ],
         ),

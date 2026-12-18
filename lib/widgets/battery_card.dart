@@ -33,9 +33,13 @@ class _BatteryCardState extends State<BatteryCard> {
     }
   }
 
+  // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission রাখা হয়নি
+  // (Amazon review-তে আপত্তির ঝুঁকি)। সরাসরি system dialog-এর
+  // বদলে ব্যবহারকারী নিজে অ্যাপ সেটিংসে গিয়ে Battery-তে
+  // "No restrictions" বেছে নেবেন — কার্ডে পথ লেখা আছে।
   Future<void> _request() async {
     try {
-      await Permission.ignoreBatteryOptimizations.request();
+      await openAppSettings();
     } catch (_) {}
     await _refresh();
   }
@@ -70,14 +74,14 @@ class _BatteryCardState extends State<BatteryCard> {
             Text(
               done
                   ? 'Battery-তে "No restrictions" চালু আছে — অ্যাপ বন্ধ থাকলেও প্রতি ঘণ্টায় নতুন সার্কুলার চেক হবে।'
-                  : 'ফোনের battery সাশ্রয় background চেক আটকে দিলে অ্যাপ বন্ধ থাকা অবস্থায় নোটিফিকেশন আসবে না। এক ট্যাপে "No restrictions" চালু করুন।',
+                  : 'ফোনের battery সাশ্রয় background চেক আটকে দিলে অ্যাপ বন্ধ থাকা অবস্থায় নোটিফিকেশন আসবে না। নিচের বোতামে অ্যাপ সেটিংস খুলে Battery অংশে "No restrictions" বেছে নিন।',
             ),
             if (!done) ...[
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _request,
                 icon: const Icon(Icons.battery_charging_full),
-                label: const Text('No restrictions চালু করুন'),
+                label: const Text('অ্যাপ সেটিংসে Battery খুলুন'),
               ),
             ],
             const SizedBox(height: 12),

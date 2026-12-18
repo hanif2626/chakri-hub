@@ -666,6 +666,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => AutofillStatusService.openSettings(),
                 ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text('গোপনীয়তা নীতি (Privacy Policy)'),
+                  subtitle: const Text(
+                      'jobhub.hsarder43.workers.dev/privacy-policy.html'),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => launchUrl(
+                    Uri.parse(
+                        'https://jobhub.hsarder43.workers.dev/privacy-policy.html'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.info_outline),
