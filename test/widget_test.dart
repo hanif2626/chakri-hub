@@ -70,6 +70,12 @@ void main() {
     expect(missing, contains('স্থায়ী ঠিকানা — জেলা'));
   });
 
+  test('github build keeps self-update (amazon flag off by default)', () {
+    // CI-র amazon flavor build-এ --dart-define=AMAZON_BUILD=true দিলে
+    // checkForUpdate সবসময় null ফেরত দেয়; সাধারণ build/test-এ বন্ধ নয়।
+    expect(amazonBuild, false);
+  });
+
   test('version compare', () {
     expect(UpdateService.isNewer('1.0.1', '1.0.0'), true);
     expect(UpdateService.isNewer('1.0.0', '1.0.0'), false);
