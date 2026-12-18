@@ -8,6 +8,12 @@ import 'package:path_provider/path_provider.dart';
 /// অ্যাপের বর্তমান সংস্করণ (pubspec-এর version-এর সাথে মিলিয়ে রাখুন)।
 const appVersion = '1.2.0';
 
+/// Amazon Appstore build কিনা। CI-তে amazon flavor build-এর সময়
+/// --dart-define=AMAZON_BUILD=true দেওয়া হয়। Amazon build-এ self-update
+/// সম্পূর্ণ বন্ধ — update শুধু Amazon Developer Console দিয়ে যাবে।
+/// GitHub build-এ (define ছাড়া) আগের মতোই self-update চলবে।
+const amazonBuild = bool.fromEnvironment('AMAZON_BUILD');
+
 /// এই build-এর release নম্বর (GitHub release tag v27 = 27)।
 /// প্রতিটি নতুন build-এ এই নম্বর ও pubspec-এর +নম্বর একসাথে বাড়াতে হবে,
 /// নাহলে আপডেট পেজ বারবার আসবে।
@@ -58,6 +64,7 @@ class UpdateService {
 
   /// নতুন সংস্করণ আছে কিনা দেখে। যেকোনো ব্যর্থতায় null — অ্যাপ আটকায় না।
   Future<UpdateInfo?> checkForUpdate() async {
+    if (amazonBuild) return null;
     try {
       // বর্তমান সংস্করণ = কোডের appRelease ও ফোনে ইনস্টল করা
       // versionCode-এর মধ্যে বড়টা। বাইরে থেকে (Chrome দিয়ে) সর্বশেষ
@@ -110,6 +117,9 @@ class UpdateService {
   /// APK ডাউনলোড করে অগ্রগতি জানায়; শেষে ফাইলের পাথ দেয়।
   Stream<DownloadProgress> downloadApk(UpdateInfo info,
       {required void Function(String path) onDone}) async* {
+    if (amazonBuild) {
+      throw Exception('Amazon build-এ self-update বন্ধ');
+    }
     final dir = await getApplicationCacheDirectory();
     final file = File('${dir.path}/jobhub-update.apk');
     final client = http.Client();
