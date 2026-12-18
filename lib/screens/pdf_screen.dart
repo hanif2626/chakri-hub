@@ -2,9 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../services/pdf_download.dart';
 
 /// সার্কুলারের বিজ্ঞপ্তি PDF অ্যাপের ভেতরেই খোলে — ব্রাউজারে 404 দেখার ঝামেলা নেই।
 class PdfScreen extends StatefulWidget {
@@ -47,33 +48,14 @@ class _PdfScreenState extends State<PdfScreen> {
         if (mounted) setState(() => _path = file.path);
         return;
       }
-      final client = http.Client();
-      try {
-        final req = http.Request('GET', Uri.parse(widget.url))
-          ..headers['user-agent'] =
-              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
-          ..headers['accept'] = 'application/pdf,*/*;q=0.8'
-          ..headers['referer'] = 'https://alljobs.teletalk.com.bd/';
-        final res = await client.send(req).timeout(const Duration(seconds: 30));
-        if (res.statusCode != 200) throw 'সার্ভার থেকে PDF পাওয়া যায়নি';
-        final total = res.contentLength ?? 0;
-        final bytes = <int>[];
-        await for (final chunk in res.stream.timeout(const Duration(seconds: 40))) {
-          bytes.addAll(chunk);
-          if (bytes.length >= 5 &&
-              String.fromCharCodes(bytes.take(5)) != '%PDF-') {
-            throw 'এই লিংকে PDF নেই';
-          }
-          if (mounted && total > 0) {
-            setState(() => _progress = bytes.length / total);
-          }
-        }
-        if (bytes.length < 100) throw 'PDF নামানো যায়নি';
-        await file.writeAsBytes(bytes, flush: true);
-        if (mounted) setState(() => _path = file.path);
-      } finally {
-        client.close();
-      }
+      final bytes = await PdfDownload.fetch(
+        widget.url,
+        onProgress: (v) {
+          if (mounted) setState(() => _progress = v);
+        },
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) setState(() => _path = file.path);
     } catch (e) {
       if (mounted) {
         setState(() => _error = e.toString().replaceFirst('Exception: ', ''));

@@ -32,23 +32,34 @@ void main() {
     expect(back.targets, ['কম্পিউটার অপারেটর']);
   });
 
-  test('any Hanif profile is ad-free, others are not', () {
-    ApplicantProfile named(String nameEn, {String nameBn = ''}) =>
+  test('only exact owner name+phone profile is ad-free', () {
+    ApplicantProfile named(String nameEn,
+            {String nameBn = '', String mobile = ''}) =>
         ApplicantProfile(
           id: 'x',
-          values: {'nameEn': nameEn, 'nameBn': nameBn},
+          values: {'nameEn': nameEn, 'nameBn': nameBn, 'mobile': mobile},
         );
-    expect(named('Hanif Sarder').isAdFreeOwnerProfile, true);
-    expect(named('MD. HANIF SARDER').isAdFreeOwnerProfile, true);
-    expect(named('Mohammad Hanif Sarder').isAdFreeOwnerProfile, true);
-    expect(named('', nameBn: 'হানিফ সরদার').isAdFreeOwnerProfile, true);
+    const ownerPhone = '01788196143';
+    // নাম + নম্বর দুটোই মিললে বন্ধ।
+    expect(named('Hanif Sarder', mobile: ownerPhone).isAdFreeOwnerProfile,
+        true);
     expect(
-      ApplicantProfile(id: 'x', profileName: 'Hanif Sarder')
-          .isAdFreeOwnerProfile,
-      true,
-    );
-    expect(named('Rahim Uddin').isAdFreeOwnerProfile, false);
-    expect(named('Hanif Uddin').isAdFreeOwnerProfile, true); // মালিকের নির্দেশ: নামে Hanif থাকলেই ads বন্ধ
+        named('HANIF SARDER', mobile: '+8801788196143').isAdFreeOwnerProfile,
+        true);
+    expect(
+        named('', nameBn: 'হানিফ সরদার', mobile: ownerPhone)
+            .isAdFreeOwnerProfile,
+        true);
+    // অন্য Hanif / অন্য নম্বর — বিজ্ঞাপন চলবে।
+    expect(named('Hanif Sarder').isAdFreeOwnerProfile, false);
+    expect(named('Hanif Sarder', mobile: '01700000000').isAdFreeOwnerProfile,
+        false);
+    expect(named('Hanif Uddin', mobile: ownerPhone).isAdFreeOwnerProfile,
+        false);
+    expect(named('MD. HANIF SARDER', mobile: ownerPhone).isAdFreeOwnerProfile,
+        false);
+    expect(named('Rahim Uddin', mobile: ownerPhone).isAdFreeOwnerProfile,
+        false);
     expect(named('').isAdFreeOwnerProfile, false);
   });
 

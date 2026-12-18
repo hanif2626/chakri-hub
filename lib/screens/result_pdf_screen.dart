@@ -1,10 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../services/pdf_download.dart';
 
 /// রেজাল্ট PDF viewer — ভেতরে রোল নম্বর খোঁজা যায় (highlightসহ)।
 /// বাংলা ও ইংরেজি অঙ্ক দুই রূপেই একসাথে খোঁজে।
@@ -63,33 +64,14 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
         if (mounted) setState(() => _path = file.path);
         return;
       }
-      final client = http.Client();
-      try {
-        final req = http.Request('GET', Uri.parse(widget.url))
-          ..headers['user-agent'] =
-              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
-          ..headers['accept'] = 'application/pdf,*/*;q=0.8';
-        final res = await client.send(req).timeout(const Duration(seconds: 30));
-        if (res.statusCode != 200) throw 'সার্ভার থেকে পিডিএফ পাওয়া যায়নি';
-        final total = res.contentLength ?? 0;
-        final bytes = <int>[];
-        await for (final chunk
-            in res.stream.timeout(const Duration(seconds: 60))) {
-          bytes.addAll(chunk);
-          if (bytes.length >= 5 &&
-              String.fromCharCodes(bytes.take(5)) != '%PDF-') {
-            throw 'এই লিংকে পিডিএফ নেই';
-          }
-          if (mounted && total > 0) {
-            setState(() => _progress = bytes.length / total);
-          }
-        }
-        if (bytes.length < 100) throw 'পিডিএফ নামানো যায়নি';
-        await file.writeAsBytes(bytes, flush: true);
-        if (mounted) setState(() => _path = file.path);
-      } finally {
-        client.close();
-      }
+      final bytes = await PdfDownload.fetch(
+        widget.url,
+        onProgress: (v) {
+          if (mounted) setState(() => _progress = v);
+        },
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) setState(() => _path = file.path);
     } catch (e) {
       if (mounted) {
         setState(() => _error = e.toString().replaceFirst('Exception: ', ''));

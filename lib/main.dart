@@ -59,6 +59,17 @@ class JobHubApp extends StatelessWidget {
           foregroundColor: Colors.white,
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+      ),
     );
     final darkScheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFF1565C0),
@@ -244,7 +255,7 @@ class _RootScreenState extends State<RootScreen> {
     _maybePromptBattery();
   }
 
-  /// Battery "No restrictions" চালু না থাকলে দিনে একবার মনে করিয়ে
+  /// Battery "No restrictions" চালু না থাকলে একবারই মনে করিয়ে
   /// দিই — নইলে Vivo-র battery সাশ্রয় background চেক আটকে দেয় আর
   /// অ্যাপ বন্ধ থাকলে নোটিফিকেশন আসে না। চালু হয়ে গেলে আর নয়।
   Future<void> _maybePromptBattery() async {
@@ -254,10 +265,7 @@ class _RootScreenState extends State<RootScreen> {
       final status = await Permission.ignoreBatteryOptimizations.status;
       if (status.isGranted) return;
       final last = await _controller.store.loadBatteryPromptAt();
-      if (last != null &&
-          DateTime.now().difference(last) < const Duration(days: 1)) {
-        return;
-      }
+      if (last != null) return; // একবারই মনে করানো হবে, বারবার নয়
       await _controller.store.saveBatteryPromptAt(DateTime.now());
       if (!mounted) return;
       await showDialog<void>(

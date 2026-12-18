@@ -2,14 +2,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../app_controller.dart';
 import 'crop_screen.dart';
 import '../data/upazilas.dart';
 import '../models/models.dart';
-import '../services/autofill_status_service.dart';
-import '../widgets/battery_card.dart';
 
 const teletalkGreen = Color(0xFF009444);
 
@@ -37,70 +34,6 @@ class ProfileListScreen extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(12),
           children: [
-            Card(
-              child: SwitchListTile(
-                secondary: const Icon(
-                  Icons.notifications_active,
-                  color: teletalkGreen,
-                ),
-                title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
-                subtitle: const Text(
-                  'যেকোনো নতুন সার্কুলার এলে জানিয়ে দেব — অ্যাপ বন্ধ থাকলেও',
-                ),
-                value: controller.circularNotifications,
-                onChanged: (v) async {
-                  await controller.setCircularNotifications(v);
-                  if (v) {
-                    try {
-                      await Permission.notification.request();
-                    } catch (_) {}
-                  }
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            const BatteryCard(),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.auto_fix_high, color: teletalkGreen),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Chrome অটোফিল (ঐচ্ছিক)',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    FutureBuilder<AutofillStatus>(
-                      future: AutofillStatusService.load(),
-                      builder: (context, snapshot) {
-                        final status = snapshot.data;
-                        return Text(
-                          status?.isJobHub == true
-                              ? 'Job Hub অটোফিল চালু আছে।'
-                              : 'অ্যাপের ভেতরে আবেদনের জন্য এটা লাগবে না। Chrome-এ Job Hub প্রোফাইল চাইলে শুধু তখন চালু করুন।',
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: AutofillStatusService.openSettings,
-                      child: const Text('সেটিংস খুলুন'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             for (final p in controller.profiles)
               Card(
                 child: ListTile(
@@ -349,7 +282,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           ),
         ],
       ),
-      const Text('ছবি বাছলে আগে ক্রপ করে অংশ বেছে নিতে হবে; অ্যাপ ছবি 300×300 ও স্বাক্ষর 300×80 JPG করে সেভ করবে। আসল ফাইল অক্ষত থাকবে।'),
     ]);
   }
 
@@ -581,6 +513,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Widget _section(String title, List<Widget> children) {
     return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade300),
+      ),
       margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -640,7 +577,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         padding: const EdgeInsets.all(12),
         children: [
           _photoSignSection(),
-          _section('আপনার লক্ষ্য পদ', [
+          _section('লক্ষ্য পদ', [
             _targetDropdown(
               'লক্ষ্য পদ ১',
               _target1,
@@ -651,11 +588,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               _target2,
               (v) => setState(() => _target2 = v),
             ),
-            const Text(
-              'লক্ষ্য পদ অনুযায়ী “আপনার জন্য” তালিকায় সার্কুলার আসবে।',
-            ),
           ]),
-          _section('ব্যক্তিগত তথ্য', [
+          _section('১. ব্যক্তিগত তথ্য', [
             _field(_f('nameEn')),
             _field(_f('nameBn')),
             _field(_f('fatherEn')),
@@ -682,7 +616,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('quota')),
             _field(_f('departmentalStatus')),
           ]),
-          _section('বর্তমান ঠিকানা', [
+          _section('২. বর্তমান ঠিকানা', [
             _field(_f('presentCareOf')),
             _field(_f('presentVillage')),
             _field(_f('presentDistrict')),
@@ -690,7 +624,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('presentPostOffice')),
             _field(_f('presentPostCode')),
           ]),
-          _section('স্থায়ী ঠিকানা', [
+          _section('৩. স্থায়ী ঠিকানা', [
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: OutlinedButton.icon(
@@ -706,7 +640,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('permanentPostOffice')),
             _field(_f('permanentPostCode')),
           ]),
-          _section('JSC (থাকলে — খুব কম সাইটে লাগে)', [
+          _section('৪. শিক্ষাগত যোগ্যতা — JSC (থাকলে)', [
             _field(_f('jscExam')),
             _field(_f('jscGroup')),
             _field(_f('jscRoll')),
@@ -716,7 +650,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('jscResultType')),
             _field(_f('jscGpa')),
           ]),
-          _section('SSC', [
+          _section('শিক্ষাগত যোগ্যতা — SSC', [
             _field(_f('sscExam')),
             _field(_f('sscGroup')),
             _field(_f('sscRoll')),
@@ -726,7 +660,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('sscResultType')),
             _field(_f('sscGpa')),
           ]),
-          _section('HSC', [
+          _section('শিক্ষাগত যোগ্যতা — HSC', [
             _field(_f('hscExam')),
             _field(_f('hscGroup')),
             _field(_f('hscRoll')),
@@ -736,7 +670,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('hscResultType')),
             _field(_f('hscGpa')),
           ]),
-          _section('স্নাতক (থাকলে)', [
+          _section('শিক্ষাগত যোগ্যতা — স্নাতক (থাকলে)', [
             _field(_f('gradExam')),
             _field(_f('gradUniversity')),
             _field(_f('gradSubject')),
@@ -745,7 +679,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             _field(_f('gradResult')),
             _field(_f('gradDuration')),
           ]),
-          _section('মাস্টার্স (থাকলে)', [
+          _section('শিক্ষাগত যোগ্যতা — মাস্টার্স (থাকলে)', [
             _field(_f('mastersExam')),
             _field(_f('mastersUniversity')),
             _field(_f('mastersSubject')),

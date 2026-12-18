@@ -39,11 +39,8 @@ class NotificationService {
     }
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    // Android 13+: permission না থাকলে নোটিফিকেশন চুপচাপ আটকে যায়।
-    // চালু না থাকলে এখানেই চাওয়া হয় (background-এ ব্যর্থ হলেও ক্ষতি নেই)।
-    try {
-      await android?.requestNotificationsPermission();
-    } catch (_) {}
+    // Permission এখানে চাওয়া হয় না — প্রথমবার অ্যাপ খোলার সময়
+    // onboarding-এ একবারই নেওয়া হয়, বারবার নয় (মালিকের নির্দেশ)।
     await android?.createNotificationChannel(
       const AndroidNotificationChannel(
         channelId,

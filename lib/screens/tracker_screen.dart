@@ -10,6 +10,7 @@ import '../models/models.dart';
 import '../services/admit_check_service.dart';
 import '../services/notice_service.dart';
 import 'admit_screen.dart';
+import 'pdf_screen.dart';
 import 'result_pdf_screen.dart';
 
 /// ট্র্যাকার: আমার আবেদন | অ্যাডমিট কার্ড | রেজাল্ট | পরীক্ষার নোটিশ।
@@ -247,6 +248,65 @@ void _openAdmit(BuildContext context, AppController controller,
   ));
 }
 
+
+/// আবেদনের সাথে সেভ করা সার্কুলারের তথ্য: কোন পদে কতজন,
+/// পুরো সার্কুলারের সব পদ — পরে মনে রাখতে হবে না, দেখলেই হবে।
+class _CircularInfo extends StatelessWidget {
+  final _AppliedRow row;
+  const _CircularInfo({required this.row});
+
+  @override
+  Widget build(BuildContext context) {
+    final payment = row.payment;
+    final posts = payment?['circularPosts'];
+    final vacancy = payment?['vacancy'];
+    final totalVacancy = payment?['totalVacancy'];
+    final detailsUrl = payment?['detailsUrl']?.toString() ?? '';
+    if (posts is! List || posts.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final lines = <String>[
+      if (vacancy is num && vacancy > 0)
+        'এই পদে পদসংখ্যা: ${bnNum(vacancy.toInt())}টি',
+      'সার্কুলারে মোট ${bnNum(posts.length)}টি পদ'
+          '${totalVacancy is num && totalVacancy > 0 ? ', মোট পদসংখ্যা ${bnNum(totalVacancy.toInt())}টি' : ''}',
+      for (final post in posts)
+        if (post is Map)
+          '• ${post['title'] ?? ''}'
+              '${post['vacancy'] is num && (post['vacancy'] as num) > 0 ? ' (${bnNum((post['vacancy'] as num).toInt())}টি)' : ''}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        leading: const Icon(Icons.description_outlined),
+        title: const Text('সার্কুলারের তথ্য'),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(lines.join('\n')),
+          ),
+          if (detailsUrl.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PdfScreen(title: row.org, url: detailsUrl),
+                  ),
+                ),
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text('Circular PDF দেখুন'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ApplicationsTab extends StatelessWidget {
   final AppController controller;
   const _ApplicationsTab({required this.controller});
@@ -341,6 +401,7 @@ class _ApplicationsTab extends StatelessWidget {
                           },
                         ),
                       ),
+                      _CircularInfo(row: row),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: Column(

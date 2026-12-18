@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:share_plus/share_plus.dart';
@@ -307,9 +308,59 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _circularCard(Circular circular) {
+
+  /// কার্ডের উপরে ডানদিকে সেভ + শেয়ার বোতাম (মালিকের নির্দেশ:
+  /// শেষ তারিখের জায়গায় এই দুটো, তারিখ তার নিচে)।
+  Widget _saveShareButtons(Circular circular) {
+    final saved = widget.controller.isSavedCircular(circular.id);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: saved ? 'সেভ করা আছে' : 'সেভ করুন',
+          icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
+          onPressed: () =>
+              widget.controller.setSavedCircular(circular.id, !saved),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: 'শেয়ার করুন',
+          icon: const Icon(Icons.share),
+          onPressed: () => _shareCircular(circular),
+        ),
+      ],
+    );
+  }
+
+  /// সেভ/শেয়ারের নিচে শেষ তারিখ + বাকি দিন এক লাইনে।
+  Widget _deadlineLine(Circular circular) {
     final theme = Theme.of(context);
     final days = circular.daysLeft;
+    if (circular.deadline == null && days == null) {
+      return const SizedBox.shrink();
+    }
+    final parts = <String>[
+      if (days != null) days < 0 ? 'সময় শেষ' : 'আর ${bnNum(days)} দিন',
+      if (circular.deadline != null)
+        'শেষ তারিখ: ${bnDate(circular.deadline)}',
+    ];
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Text(
+        parts.join(' • '),
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: (days != null && days <= 2)
+              ? theme.colorScheme.error
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _circularCard(Circular circular) {
+    final theme = Theme.of(context);
     // টার্গেট পদবী সবার উপরে, তারপর বাকিগুলো আগের ক্রমে —
     // যাতে কার্ড দেখেই বোঝা যায় ভেতরে নিজের পদ আছে কিনা।
     final indexed = circular.designations.asMap().entries.toList()
@@ -335,15 +386,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                if (days != null)
-                  Chip(
-                    label: Text(
-                      days < 0 ? 'সময় শেষ' : 'আর ${bnNum(days)} দিন',
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                _saveShareButtons(circular),
               ],
             ),
+            _deadlineLine(circular),
             if (_isAppliedCircular(circular)) ...[
               const SizedBox(height: 6),
               Align(
@@ -366,12 +412,6 @@ class _HomeScreenState extends State<HomeScreen> {
             if (ordered.length > 3)
               Text(
                 'আরো ${bnNum(ordered.length - 3)}টি পদ…',
-                style: theme.textTheme.bodySmall,
-              ),
-            const SizedBox(height: 6),
-            if (circular.deadline != null)
-              Text(
-                'শেষ তারিখ: ${bnDate(circular.deadline)}',
                 style: theme.textTheme.bodySmall,
               ),
             const SizedBox(height: 10),
@@ -404,27 +444,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: widget.controller.isSavedCircular(circular.id)
-                      ? 'সেভ করা আছে'
-                      : 'সেভ করুন',
-                  icon: Icon(widget.controller.isSavedCircular(circular.id)
-                      ? Icons.bookmark
-                      : Icons.bookmark_border),
-                  onPressed: () => widget.controller.setSavedCircular(
-                      circular.id,
-                      !widget.controller.isSavedCircular(circular.id)),
-                ),
-                IconButton(
-                  tooltip: 'শেয়ার করুন',
-                  icon: const Icon(Icons.share),
-                  onPressed: () => _shareCircular(circular),
-                ),
-              ],
-            ),
           ],
         ),
       ),
@@ -435,7 +454,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Apply চাপলে ওই পদ বেছে সরাসরি ফর্মে (v54 অটো-বাছাই)।
   Widget _postCard(Circular circular, Designation d) {
     final theme = Theme.of(context);
-    final days = circular.daysLeft;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Padding(
@@ -453,15 +471,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                if (days != null)
-                  Chip(
-                    label: Text(
-                      days < 0 ? 'সময় শেষ' : 'আর ${bnNum(days)} দিন',
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                _saveShareButtons(circular),
               ],
             ),
+            _deadlineLine(circular),
             if (d.titleEn.isNotEmpty && d.titleEn != d.title)
               Text(d.titleEn, style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
@@ -479,11 +492,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
             _districtWarning(circular),
-            if (circular.deadline != null)
-              Text(
-                'শেষ তারিখ: ${bnDate(circular.deadline)}',
-                style: theme.textTheme.bodySmall,
-              ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -602,6 +610,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+
+  Future<void> _exportBackup() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('ব্যাকআপ ফাইল'),
+        content: const Text(
+            'এই ফাইলে আপনার আবেদনের User ID ও Password থাকবে। '
+            'ফাইলটা নিজের Google Drive বা নিরাপদ জায়গায় রাখুন, '
+            'অন্য কাউকে পাঠাবেন না।'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('বাতিল')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('ব্যাকআপ নিন')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final file = await widget.controller.exportBackup();
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
+        subject: 'Job Hub ব্যাকআপ',
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('ব্যাকআপ হয়নি: $e')));
+      }
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.any);
+    final path = picked?.files.single.path;
+    if (path == null || !mounted) return;
+    try {
+      final r = await widget.controller.importBackup(File(path));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'ব্যাকআপ ফিরেছে ✅ আবেদন ${r.applications}টি, প্রোফাইল ${r.profiles}টি')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('ফেরত আনা যায়নি: $e')));
+      }
+    }
+  }
+
   Future<void> _openSettings() async {
     final store = widget.controller.store;
     var notif = await store.circularNotificationsEnabled();
@@ -665,6 +727,28 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Chrome-এর জন্য ঐচ্ছিক; অ্যাপের ভেতরের পূরণই মূল পথ'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => AutofillStatusService.openSettings(),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.backup_outlined),
+                  title: const Text('ব্যাকআপ নিন'),
+                  subtitle: const Text('প্রোফাইল ও আবেদনের ফাইল সেভ/শেয়ার'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _exportBackup();
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.restore_outlined),
+                  title: const Text('ব্যাকআপ ফেরত আনুন'),
+                  subtitle: const Text('আগের ব্যাকআপ ফাইল থেকে সব ফিরবে'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _importBackup();
+                  },
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

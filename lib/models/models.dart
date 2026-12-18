@@ -39,19 +39,19 @@ class ApplicantProfile {
   /// ভুল করে ক্লিক পড়ার ঝুঁকি এড়াতে)। নাম ইংরেজি/বাংলা,
   /// প্রোফাইলের নাম, Md./Mohammad উপসর্গসহ মিলিয়ে দেখা হয়।
   bool get isAdFreeOwnerProfile {
-    // নামের যেকোনো জায়গায় Hanif/হানিফ থাকলেই বিজ্ঞাপন বন্ধ
-    // (মালিকের নির্দেশ 2026-12-18)। সৎ সীমা: নাম বদলে দিলে
-    // এই যাচাই এড়ানো যায় — এটা account-স্তরের সুরক্ষা নয়।
-    // আসল সুরক্ষা AdMob-এ নিজের ফোনকে test device করা।
+    // শুধু মালিকের নিজের প্রোফাইলেই বিজ্ঞাপন বন্ধ: নাম হুবহু
+    // "Hanif Sarder" (বা বাংলায় "হানিফ সরদার") এবং মোবাইল নম্বর
+    // হুবহু মালিকের নম্বর — দুটোই মিলতে হবে (মালিকের নির্দেশ
+    // 2026-12-18)। অন্য কোনো Hanif নামের ব্যবহারকারীর জন্য
+    // বিজ্ঞাপন স্বাভাবিকভাবে চলবে।
+    var phone = get('mobile').replaceAll(RegExp(r'\D'), '');
+    if (phone.startsWith('880')) phone = '0${phone.substring(3)}';
+    if (phone != '01788196143') return false;
     for (final raw in [get('nameEn'), profileName]) {
-      final tokens = normalizeOption(raw)
-          .split(' ')
-          .where((t) => t.isNotEmpty)
-          .toList();
-      if (tokens.contains('hanif')) return true;
+      if (normalizeOption(raw) == 'hanif sarder') return true;
     }
     for (final raw in [get('nameBn'), profileName]) {
-      if (raw.contains('হানিফ')) return true;
+      if (raw.trim() == 'হানিফ সরদার') return true;
     }
     return false;
   }

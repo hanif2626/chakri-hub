@@ -127,6 +127,7 @@ class AppController extends ChangeNotifier {
       circularsNote = result.note;
       circularsLoading = false;
       notifyListeners();
+      unawaited(_backfillCircularSnapshots());
       if (result.note == null) {
         // লাইভ ডেটা এসেছে — নতুন সার্কুলার থাকলে নোটিফিকেশনও যাবে,
         // নইলে "দেখা" হয়ে গিয়ে পরে আর খবর পাওয়া যেত না।
@@ -138,6 +139,43 @@ class AppController extends ChangeNotifier {
       }
     } catch (_) {
       circularsLoading = false;
+      notifyListeners();
+    }
+  }
+
+
+  /// আগের আবেদনগুলোর snapshot-এ সার্কুলারের তথ্য না থাকলে,
+  /// সার্কুলার এখনো তালিকায় থাকা অবস্থায় পূরণ করে সেভ রাখে।
+  Future<void> _backfillCircularSnapshots() async {
+    var changed = false;
+    for (final circular in circulars) {
+      for (final d in circular.designations) {
+        if (!applied.contains(d.id)) continue;
+        final existing = payments[d.id] ?? {};
+        if (existing['circularPosts'] != null) continue;
+        payments = {
+          ...payments,
+          d.id: {
+            ...existing,
+            'org': circular.org,
+            'post': d.title,
+            'applyUrl': d.applyUrl,
+            'deadline': circular.deadline?.toIso8601String(),
+            'circularId': circular.id,
+            'vacancy': d.vacancy,
+            'totalVacancy': circular.totalVacancy,
+            'detailsUrl': d.detailsUrl,
+            'circularPosts': [
+              for (final x in circular.designations)
+                {'title': x.title, 'vacancy': x.vacancy},
+            ],
+          },
+        };
+        changed = true;
+      }
+    }
+    if (changed) {
+      await store.savePayments(payments);
       notifyListeners();
     }
   }
@@ -206,11 +244,21 @@ class AppController extends ChangeNotifier {
             payments = {
               ...payments,
               designationId: {
+                ...existing,
+                // সার্কুলারের পুরো তথ্য snapshot: পরে সার্কুলার তালিকা
+                // থেকে সরে গেলেও ট্র্যাকারে পদ/পদসংখ্যা/সার্কুলার দেখা যাবে।
                 'org': circular.org,
                 'post': d.title,
                 'applyUrl': d.applyUrl,
                 'deadline': circular.deadline?.toIso8601String(),
-                ...existing,
+                'circularId': circular.id,
+                'vacancy': d.vacancy,
+                'totalVacancy': circular.totalVacancy,
+                'detailsUrl': d.detailsUrl,
+                'circularPosts': [
+                  for (final x in circular.designations)
+                    {'title': x.title, 'vacancy': x.vacancy},
+                ],
               },
             };
             await store.savePayments(payments);
