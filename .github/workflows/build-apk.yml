@@ -49,8 +49,16 @@ jobs:
         run: |
           echo "${{ secrets.SIGNING_KEY }}" | base64 --decode --ignore-garbage > android/app/chakri-hub.jks
 
-      - name: Build APK (arm64)
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+      - name: Build APK (arm64, GitHub flavor — self-update চালু)
+        run: flutter build apk --release --flavor github --split-per-abi --target-platform android-arm64
+        env:
+          KEYSTORE_PATH: chakri-hub.jks
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+
+      - name: Build APK (arm64, Amazon flavor — self-update বন্ধ)
+        run: flutter build apk --release --flavor amazon --dart-define=AMAZON_BUILD=true --split-per-abi --target-platform android-arm64
         env:
           KEYSTORE_PATH: chakri-hub.jks
           ALIAS: ${{ secrets.ALIAS }}
@@ -60,14 +68,34 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p output
-          find build/app/outputs/flutter-apk/ -name "*arm64-v8a-release.apk" -exec cp {} output/ChakriHub-arm64.apk \;
+          find build/app/outputs/flutter-apk/ -name "*github-arm64-v8a-release.apk" -exec cp {} output/ChakriHub-arm64.apk \;
+          find build/app/outputs/flutter-apk/ -name "*amazon-arm64-v8a-release.apk" -exec cp {} output/ChakriHub-amazon-arm64.apk \;
           ls -lh output/
+          test -f output/ChakriHub-arm64.apk
+          test -f output/ChakriHub-amazon-arm64.apk
+
+      - name: Verify Amazon APK has no install permission
+        run: |
+          python3 - <<'PYEOF'
+          import zipfile, sys
+          def has_perm(apk):
+              data = zipfile.ZipFile(apk).read('AndroidManifest.xml')
+              needle = 'REQUEST_INSTALL_PACKAGES'
+              return needle.encode() in data or needle.encode('utf-16-le') in data
+          gh = has_perm('output/ChakriHub-arm64.apk')
+          am = has_perm('output/ChakriHub-amazon-arm64.apk')
+          print('github REQUEST_INSTALL_PACKAGES:', gh)
+          print('amazon REQUEST_INSTALL_PACKAGES:', am)
+          sys.exit(0 if (gh and not am) else 1)
+          PYEOF
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ChakriHub-APK
-          path: output/ChakriHub-arm64.apk
+          path: |
+            output/ChakriHub-arm64.apk
+            output/ChakriHub-amazon-arm64.apk
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -75,4 +103,6 @@ jobs:
         with:
           tag_name: v${{ github.run_number }}
           name: Chakri Hub v${{ github.run_number }}
-          files: output/ChakriHub-arm64.apk
+          files: |
+            output/ChakriHub-arm64.apk
+            output/ChakriHub-amazon-arm64.apk
