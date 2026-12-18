@@ -68,8 +68,9 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p output
-          find build/app/outputs/flutter-apk/ -name "*github-arm64-v8a-release.apk" -exec cp {} output/ChakriHub-arm64.apk \;
-          find build/app/outputs/flutter-apk/ -name "*amazon-arm64-v8a-release.apk" -exec cp {} output/ChakriHub-amazon-arm64.apk \;
+          ls -lh build/app/outputs/flutter-apk/
+          find build/app/outputs/flutter-apk/ -name "*arm64-v8a-github-release.apk" -exec cp {} output/ChakriHub-arm64.apk \;
+          find build/app/outputs/flutter-apk/ -name "*arm64-v8a-amazon-release.apk" -exec cp {} output/ChakriHub-amazon-arm64.apk \;
           ls -lh output/
           test -f output/ChakriHub-arm64.apk
           test -f output/ChakriHub-amazon-arm64.apk
