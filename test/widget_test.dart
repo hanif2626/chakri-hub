@@ -32,7 +32,7 @@ void main() {
     expect(back.targets, ['কম্পিউটার অপারেটর']);
   });
 
-  test('Hanif Sarder profile is ad-free, others are not', () {
+  test('any Hanif profile is ad-free, others are not', () {
     ApplicantProfile named(String nameEn, {String nameBn = ''}) =>
         ApplicantProfile(
           id: 'x',
@@ -48,7 +48,7 @@ void main() {
       true,
     );
     expect(named('Rahim Uddin').isAdFreeOwnerProfile, false);
-    expect(named('Hanif Uddin').isAdFreeOwnerProfile, false);
+    expect(named('Hanif Uddin').isAdFreeOwnerProfile, true); // মালিকের নির্দেশ: নামে Hanif থাকলেই ads বন্ধ
     expect(named('').isAdFreeOwnerProfile, false);
   });
 
