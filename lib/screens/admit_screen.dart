@@ -7,13 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../app_controller.dart';
 import '../services/sms_payment_service.dart';
 import '../widgets/admin_whatsapp_button.dart';
 import 'payment_screen.dart';
+import '../utils/open_external.dart';
 
 /// ট্র্যাকার থেকে এক চাপে অ্যাডমিট কার্ড / Applied Form পেজ — সেভ করা
 /// User ID/Password দেখানো থাকে, PDF নামলে অ্যাপেই খোলে ও শেয়ার করা যায়।
@@ -382,10 +382,12 @@ class _AdmitScreenState extends State<AdmitScreen> {
 
   // ---- ফি পেমেন্ট (আবেদনের ফর্ম স্ক্রিনের একই SMS ধাপ) ----
 
-  Future<void> _sendSmsOrOpen(String body) async {
-    final uri = Uri.parse('sms:16222?body=${Uri.encodeComponent(body)}');
-    await launchUrl(uri);
-  }
+  Future<void> _sendSmsOrOpen(String body) => openExternal(
+        context,
+        'sms:16222?body=${Uri.encodeComponent(body)}',
+        external: false,
+        failMessage: 'SMS অ্যাপ খোলা যায়নি। নিজে 16222 নম্বরে SMS পাঠান।',
+      );
 
   void _startPayPolling() {
     _payTimer?.cancel();

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/admin_whatsapp_button.dart';
 import '../widgets/tallypay_qr.dart';
+import '../utils/open_external.dart';
 
 /// আবেদন ফি → সার্ভিসসহ মোট পেমেন্ট।
 const feeToTotal = <int, int>{56: 70, 112: 130, 168: 190};
@@ -62,9 +62,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final text = '${head.isEmpty ? '' : '$head\n'}'
         'পেমেন্ট সম্পন্ন করেছি — মোট ৳$_total (আবেদন ফি ৳$_fee)। '
         'অনুগ্রহ করে ফি জমা দিয়ে জানাবেন।';
-    final uri = Uri.parse(
-        'https://wa.me/$adminWhatsAppNumber?text=${Uri.encodeComponent(text)}');
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await openExternal(
+      context,
+      'https://wa.me/$adminWhatsAppNumber?text=${Uri.encodeComponent(text)}',
+      failMessage: 'WhatsApp খোলা যায়নি। WhatsApp আছে কিনা দেখুন।',
+    );
   }
 
   @override

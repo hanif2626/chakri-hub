@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../app_controller.dart';
 import '../services/update_service.dart';
+import '../utils/open_external.dart';
 
 /// নতুন আপডেট থাকলে অ্যাপ খুললেই প্রথমে এই পেজ আসে।
 /// ডাউনলোড দ্রুত চলে এবং অগ্রগতি % সুন্দরভাবে দেখায়।
@@ -61,9 +61,12 @@ class _UpdateScreenState extends State<UpdateScreen> {
       if (ok == true) return;
     } catch (_) {}
     // বিকল্প: ব্রাউজারে ডাউনলোড লিংক খোলা
-    final uri = Uri.tryParse(widget.info.apkUrl);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (mounted) {
+      await openExternal(
+        context,
+        widget.info.apkUrl,
+        failMessage: 'ডাউনলোড লিংক খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
+      );
     }
   }
 

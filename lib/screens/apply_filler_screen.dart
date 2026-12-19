@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -12,6 +11,7 @@ import '../models/models.dart';
 import '../services/filler_script.dart';
 import '../services/sms_payment_service.dart';
 import 'payment_screen.dart';
+import '../utils/open_external.dart';
 
 /// Chrome-এর মতো full-screen ইন-অ্যাপ ব্রাউজার + ধাপে ধাপে ফর্ম ফিলার।
 /// Submit ব্যবহারকারী নিজে করেন; CAPTCHA-তে হাত দেওয়া হয় না।
@@ -559,10 +559,12 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     super.dispose();
   }
 
-  Future<void> _sendSmsOrOpen(String body) async {
-    final uri = Uri.parse('sms:16222?body=${Uri.encodeComponent(body)}');
-    await launchUrl(uri);
-  }
+  Future<void> _sendSmsOrOpen(String body) => openExternal(
+        context,
+        'sms:16222?body=${Uri.encodeComponent(body)}',
+        external: false,
+        failMessage: 'SMS অ্যাপ খোলা যায়নি। নিজে 16222 নম্বরে SMS পাঠান।',
+      );
 
   void _startPayPolling() {
     _payTimer?.cancel();

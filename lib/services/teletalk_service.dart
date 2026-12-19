@@ -16,20 +16,23 @@ class TeletalkService {
   final ProfileStore _store;
   TeletalkService(this._store);
 
-  Future<String> _get(String url) async {
+  Future<String> _get(String url,
+      {Duration timeout = const Duration(seconds: 20), int retries = 2}) async {
     Object? last;
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < retries; i++) {
       try {
         final res = await http.get(Uri.parse(url), headers: {
           'user-agent': _ua,
           'accept': 'application/json',
           'accept-language': 'bn,en;q=0.8',
-        }).timeout(const Duration(seconds: 20));
+        }).timeout(timeout);
         if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
         return utf8.decode(res.bodyBytes);
       } catch (e) {
         last = e;
-        await Future<void>.delayed(Duration(seconds: i + 1));
+        if (i + 1 < retries) {
+          await Future<void>.delayed(Duration(seconds: i + 1));
+        }
       }
     }
     throw Exception('$last');
@@ -186,44 +189,61 @@ class TeletalkService {
     return circulars;
   }
 
+  /// বিজ্ঞপ্তি ফাইলের সম্ভাব্য ঠিকানা, অগ্রাধিকার-ক্রমে, ডুপ্লিকেট ছাড়া।
+  static List<String> advertisementCandidates(String path) {
+    final p = path.replaceFirst(RegExp(r'^/+'), '');
+    final noPublic = p.replaceFirst(RegExp(r'^public/'), '');
+    return <String>{
+      '$_site/media/$p',
+      '$_site/media/$noPublic',
+      '$_site/$noPublic',
+      '$_site/$p',
+      '$_site/storage/$noPublic',
+      '$_site/files/$noPublic',
+      '$_site/api/v1/$noPublic',
+    }.toList();
+  }
+
+  Future<bool> _isPdfUrl(String u) async {
+    try {
+      final r = await http.get(Uri.parse(u), headers: {
+        'user-agent': _ua,
+        'range': 'bytes=0-1023',
+      }).timeout(const Duration(seconds: 6));
+      final ct = (r.headers['content-type'] ?? '').toLowerCase();
+      final magic = r.bodyBytes.length >= 4 &&
+          String.fromCharCodes(r.bodyBytes.take(4)) == '%PDF';
+      return (r.statusCode == 200 || r.statusCode == 206) &&
+          (magic || ct.contains('pdf') || ct.contains('octet-stream'));
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// সার্কুলারের বিজ্ঞপ্তি PDF-এর লিংক খোঁজে (বিস্তারিত API থেকে)।
   Future<String?> fetchAdvertisementUrl(int primaryId) async {
     if (primaryId == 0) return null;
     try {
-      final body =
-          await _get('$_site/api/v1/govt-jobs/public-details?id=$primaryId');
+      final body = await _get(
+        '$_site/api/v1/govt-jobs/public-details?id=$primaryId',
+        timeout: const Duration(seconds: 15),
+        retries: 1,
+      );
       final m = Map<String, dynamic>.from(jsonDecode(body) as Map);
       final details = Map<String, dynamic>.from((m['details'] as Map?) ?? {});
       final path = (details['advertisement_file'] ?? '').toString().trim();
       if (path.isEmpty) return null;
       if (path.startsWith('http://') || path.startsWith('https://')) return path;
-      final p = path.replaceFirst(RegExp(r'^/+'), '');
-      final noPublic = p.replaceFirst(RegExp(r'^public/'), '');
-      final candidates = <String>[
-        '$_site/media/$p',
-        '$_site/media/$noPublic',
-        '$_site/$noPublic',
-        '$_site/$p',
-        '$_site/storage/$noPublic',
-        '$_site/files/$noPublic',
-        '$_site/api/v1/$noPublic',
-      ];
-      for (final u in candidates) {
-        try {
-          final r = await http.get(Uri.parse(u), headers: {
-            'user-agent': _ua,
-            'range': 'bytes=0-1023',
-          }).timeout(const Duration(seconds: 8));
-          final ct = (r.headers['content-type'] ?? '').toLowerCase();
-          final magic = r.bodyBytes.length >= 4 &&
-              String.fromCharCodes(r.bodyBytes.take(4)) == '%PDF';
-          if ((r.statusCode == 200 || r.statusCode == 206) &&
-              (magic || ct.contains('pdf') || ct.contains('octet-stream'))) {
-            return u;
-          }
-        } catch (_) {}
+      final candidates = advertisementCandidates(path);
+      // সব ঠিকানা একসাথে পরীক্ষা হয় — একে একে নয়, তাই অপেক্ষা কমে।
+      // ফলাফল থেকে আগের অগ্রাধিকার-ক্রমেই প্রথম সফলটা নেওয়া হয়।
+      final results = await Future.wait([
+        for (final u in candidates) _isPdfUrl(u),
+      ]);
+      for (var i = 0; i < candidates.length; i++) {
+        if (results[i]) return candidates[i];
       }
-      return '$_site/media/$p';
+      return candidates.first;
     } catch (_) {
       return null;
     }

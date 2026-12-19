@@ -25,15 +25,26 @@ final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ThemeSettings.load();
+  // থিমের সেটিংস স্থানীয় ও দ্রুত; তবু আটকে গেলে পর্দা আটকাবে না।
   try {
-    await pdfrxFlutterInitialize();
+    await ThemeSettings.load().timeout(const Duration(seconds: 3));
+  } catch (_) {}
+  // পর্দা আগে: ads/PDF/notification তৈরি শেষ হওয়ার অপেক্ষায়
+  // প্রথম পর্দা আটকে থাকবে না, এগুলো পেছনে তৈরি হবে।
+  runApp(const JobHubApp());
+  unawaited(_initServices());
+}
+
+Future<void> _initServices() async {
+  try {
+    await pdfrxFlutterInitialize().timeout(const Duration(seconds: 10));
   } catch (_) {}
   try {
-    await MobileAds.instance.initialize();
+    await MobileAds.instance
+        .initialize()
+        .timeout(const Duration(seconds: 10));
   } catch (_) {}
   try {
-    // permission ডায়ালগ/background সেটআপে আটকে গেলেও অ্যাপ খুলবে।
     await NotificationService.initialize()
         .timeout(const Duration(seconds: 5), onTimeout: () {});
     await registerCircularCheckTask()
@@ -41,7 +52,6 @@ Future<void> main() async {
   } catch (_) {
     // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }
-  runApp(const JobHubApp());
 }
 
 class JobHubApp extends StatelessWidget {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../utils/open_external.dart';
 
 /// অ্যাডমিনের WhatsApp নম্বর (আন্তর্জাতিক ফরম্যাট, wa.me-র জন্য)।
 const adminWhatsAppNumber = '8801788196143';
@@ -25,7 +25,8 @@ String orgCodeFromUrl(String? applyUrl) {
 
 /// টেলিটক সিম না থাকলে অ্যাডমিনের সাথে WhatsApp-এ যোগাযোগ।
 /// মেসেজে শুধু আবেদনের ফরম্যাটসহ User ID যায়, যেমন: "NDR TCH526A"।
-Future<void> openAdminWhatsApp({
+Future<void> openAdminWhatsApp(
+  BuildContext context, {
   String? applyUrl,
   String? userId,
 }) async {
@@ -35,9 +36,11 @@ Future<void> openAdminWhatsApp({
   final text = head.isEmpty
       ? 'ফি জমা দিতে সহযোগিতা করুন'
       : '$head\nফি জমা দিতে সহযোগিতা করুন';
-  final uri = Uri.parse(
-      'https://wa.me/$adminWhatsAppNumber?text=${Uri.encodeComponent(text)}');
-  await launchUrl(uri, mode: LaunchMode.externalApplication);
+  await openExternal(
+    context,
+    'https://wa.me/$adminWhatsAppNumber?text=${Uri.encodeComponent(text)}',
+    failMessage: 'WhatsApp খোলা যায়নি। WhatsApp আছে কিনা দেখুন।',
+  );
 }
 
 /// "টেলিটক সিম নেই? অ্যাডমিনের সাথে যোগাযোগ করুন" বাটন।
@@ -49,7 +52,8 @@ class AdminWhatsAppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
-      onPressed: () => openAdminWhatsApp(applyUrl: applyUrl, userId: userId),
+      onPressed: () =>
+          openAdminWhatsApp(context, applyUrl: applyUrl, userId: userId),
       icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
       label: const Text('ফি জমা দিতে সহযোগিতা করুন'),
       style: OutlinedButton.styleFrom(

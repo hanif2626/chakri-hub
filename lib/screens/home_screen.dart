@@ -5,13 +5,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 import '../services/teletalk_service.dart';
 import '../services/theme_settings.dart';
+import '../utils/open_external.dart';
 import '../utils/org_aliases.dart';
 import 'apply_filler_screen.dart';
 import 'pdf_screen.dart';
@@ -31,6 +31,16 @@ class _AdBannerState extends State<AdBanner> {
   @override
   void initState() {
     super.initState();
+    // App শুরুর পর্দা ads init-এর জন্য আটকায় না; banner নিজে
+    // init শেষ হলে load হয় (initialize একাধিকবার ডাকা নিরাপদ)।
+    MobileAds.instance.initialize().then((_) {
+      if (mounted) _loadAd();
+    }).catchError((_) {
+      if (mounted) _loadAd();
+    });
+  }
+
+  void _loadAd() {
     _ad = BannerAd(
       adUnitId: 'ca-app-pub-7005895250293542/7292095134',
       size: AdSize.banner,
@@ -98,6 +108,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// ৩০০ মিলিসেকেন্ড পর একবার search চলে। অক্ষর বসা আটকায় না।
   Timer? _searchDebounce;
 
+  /// PDF খোঁজা চললে বাটন বন্ধ থাকে — বারবার চাপে কাজ জমে না।
+  bool _openingPdf = false;
+
   @override
   void dispose() {
     _searchDebounce?.cancel();
@@ -146,27 +159,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openPdf(Circular circular) async {
-    final c = widget.controller;
-    String? url;
-    for (final d in circular.designations) {
-      url = await c.teletalk.fetchAdvertisementUrl(d.primaryId);
-      if (url != null) break;
-    }
-    url ??= circular.designations.isNotEmpty
-        ? circular.designations.first.detailsUrl
-        : null;
-    if (!mounted || url == null) return;
-    if (url.toLowerCase().contains('.pdf')) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PdfScreen(title: circular.org, url: url!),
-        ),
+    if (_openingPdf) return;
+    setState(() => _openingPdf = true);
+    try {
+      await openCircularPdf(
+        context,
+        title: circular.org,
+        primaryIds: [for (final d in circular.designations) d.primaryId],
+        fetchAdvertisementUrl: widget.controller.teletalk.fetchAdvertisementUrl,
+        fallbackUrl: circular.designations.isNotEmpty
+            ? circular.designations.first.detailsUrl
+            : null,
       );
-      return;
-    }
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } finally {
+      if (mounted) setState(() => _openingPdf = false);
     }
   }
 
@@ -448,9 +454,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _openPdf(circular),
+                    onPressed: _openingPdf ? null : () => _openPdf(circular),
                     icon: const Icon(Icons.picture_as_pdf),
-                    label: const Text('Circular PDF'),
+                    label: Text(_openingPdf ? 'খোঁজা হচ্ছে…' : 'Circular PDF'),
                   ),
                 ),
               ],
@@ -525,9 +531,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _openPdf(circular),
+                    onPressed: _openingPdf ? null : () => _openPdf(circular),
                     icon: const Icon(Icons.picture_as_pdf),
-                    label: const Text('Circular PDF'),
+                    label: Text(_openingPdf ? 'খোঁজা হচ্ছে…' : 'Circular PDF'),
                   ),
                 ),
               ],
@@ -768,10 +774,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   subtitle: const Text(
                       'jobhub.hsarder43.workers.dev/privacy-policy.html'),
                   trailing: const Icon(Icons.open_in_new),
-                  onTap: () => launchUrl(
-                    Uri.parse(
-                        'https://jobhub.hsarder43.workers.dev/privacy-policy.html'),
-                    mode: LaunchMode.externalApplication,
+                  onTap: () => openExternal(
+                    context,
+                    'https://jobhub.hsarder43.workers.dev/privacy-policy.html',
                   ),
                 ),
                 const ListTile(

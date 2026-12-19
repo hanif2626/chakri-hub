@@ -5,6 +5,7 @@ import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 import 'apply_filler_screen.dart';
+import '../utils/open_external.dart';
 
 /// সার্কুলারের পদগুলোর তালিকা। পদে Apply চাপলে আবেদনের ধাপ খোলে।
 class DesignationScreen extends StatelessWidget {
@@ -118,10 +119,11 @@ class DesignationScreen extends StatelessWidget {
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                launchUrl(
-                  Uri.parse(
-                      'https://github.com/hanif4343/smartstudybd/releases/download/v1.3-b9913/SmartStudy-v1.3-b9913.apk'),
-                  mode: LaunchMode.externalApplication,
+                openExternal(
+                  context,
+                  'https://github.com/hanif4343/smartstudybd/releases/download/v1.3-b9913/SmartStudy-v1.3-b9913.apk',
+                  failMessage:
+                      'ডাউনলোড লিংক খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
                 );
               },
               child: const Text('ডাউনলোড করুন'),
@@ -162,12 +164,11 @@ class ApplyGuideScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openForm() async {
-    final uri = Uri.tryParse(_formUrl);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _openForm() => openExternal(
+        context,
+        _formUrl,
+        failMessage: 'আবেদনের পেজ খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
+      );
 
   @override
   Widget build(BuildContext context) {

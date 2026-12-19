@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/pdf_download.dart';
+import '../utils/open_external.dart';
 
 /// রেজাল্ট PDF viewer — ভেতরে রোল নম্বর খোঁজা যায় (highlightসহ)।
 /// বাংলা ও ইংরেজি অঙ্ক দুই রূপেই একসাথে খোঁজে।
@@ -104,12 +104,11 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
     _searcher.startTextSearch(_rollPattern(roll), caseInsensitive: true);
   }
 
-  Future<void> _openBrowser() async {
-    final uri = Uri.tryParse(widget.url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _openBrowser() => openExternal(
+        context,
+        widget.url,
+        failMessage: 'ব্রাউজারে খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
+      );
 
   @override
   Widget build(BuildContext context) {

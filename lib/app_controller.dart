@@ -152,7 +152,10 @@ class AppController extends ChangeNotifier {
       for (final d in circular.designations) {
         if (!applied.contains(d.id)) continue;
         final existing = payments[d.id] ?? {};
-        if (existing['circularPosts'] != null) continue;
+        if (existing['circularPosts'] != null &&
+            existing['primaryId'] != null) {
+          continue;
+        }
         payments = {
           ...payments,
           d.id: {
@@ -165,6 +168,7 @@ class AppController extends ChangeNotifier {
             'vacancy': d.vacancy,
             'totalVacancy': circular.totalVacancy,
             'detailsUrl': d.detailsUrl,
+            'primaryId': d.primaryId,
             'circularPosts': [
               for (final x in circular.designations)
                 {'title': x.title, 'vacancy': x.vacancy},
@@ -255,6 +259,7 @@ class AppController extends ChangeNotifier {
                 'vacancy': d.vacancy,
                 'totalVacancy': circular.totalVacancy,
                 'detailsUrl': d.detailsUrl,
+            'primaryId': d.primaryId,
                 'circularPosts': [
                   for (final x in circular.designations)
                     {'title': x.title, 'vacancy': x.vacancy},

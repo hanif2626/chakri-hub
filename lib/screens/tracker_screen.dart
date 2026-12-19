@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/admit_check_service.dart';
 import '../services/notice_service.dart';
+import '../utils/open_external.dart';
 import 'admit_screen.dart';
 import 'pdf_screen.dart';
 import 'result_pdf_screen.dart';
@@ -253,7 +253,32 @@ void _openAdmit(BuildContext context, AppController controller,
 /// পুরো সার্কুলারের সব পদ — পরে মনে রাখতে হবে না, দেখলেই হবে।
 class _CircularInfo extends StatelessWidget {
   final _AppliedRow row;
-  const _CircularInfo({required this.row});
+  final AppController controller;
+  const _CircularInfo({required this.row, required this.controller});
+
+  /// Home-এর একই পথে PDF খোলে: সার্কুলার তালিকায় থাকলে সব পদের
+  /// primaryId, না থাকলে সেভ করা snapshot-এর primaryId; শেষ ভরসা
+  /// detailsUrl (ওয়েবপেজ হলে ব্রাউজারে, সরাসরি PDF পর্দায় নয়)।
+  Future<void> _openPdf(BuildContext context) async {
+    final ids = <int>[];
+    for (final circular in controller.circulars) {
+      if (circular.designations.any((d) => d.id == row.id)) {
+        ids.addAll(circular.designations.map((d) => d.primaryId));
+        break;
+      }
+    }
+    if (ids.isEmpty) {
+      final saved = (row.payment?['primaryId'] as num?)?.toInt() ?? 0;
+      if (saved != 0) ids.add(saved);
+    }
+    await openCircularPdf(
+      context,
+      title: row.org,
+      primaryIds: ids,
+      fetchAdvertisementUrl: controller.teletalk.fetchAdvertisementUrl,
+      fallbackUrl: row.payment?['detailsUrl']?.toString(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,16 +312,11 @@ class _CircularInfo extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(lines.join('\n')),
           ),
-          if (detailsUrl.isNotEmpty)
+          if (detailsUrl.isNotEmpty || row.payment?['primaryId'] != null)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        PdfScreen(title: row.org, url: detailsUrl),
-                  ),
-                ),
+                onPressed: () => _openPdf(context),
                 icon: const Icon(Icons.picture_as_pdf),
                 label: const Text('Circular PDF দেখুন'),
               ),
@@ -401,7 +421,7 @@ class _ApplicationsTab extends StatelessWidget {
                           },
                         ),
                       ),
-                      _CircularInfo(row: row),
+                      _CircularInfo(row: row, controller: controller),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: Column(
@@ -753,13 +773,12 @@ class _NoticeTabState extends State<_NoticeTab> {
                           ),
                         if (item.pdfUrl != null) const SizedBox(width: 8),
                         OutlinedButton.icon(
-                          onPressed: () async {
-                            final uri = Uri.tryParse(item.pageUrl);
-                            if (uri != null) {
-                              await launchUrl(uri,
-                                  mode: LaunchMode.externalApplication);
-                            }
-                          },
+                          onPressed: () => openExternal(
+                            context,
+                            item.pageUrl,
+                            failMessage:
+                                'অফিসিয়াল পেজ খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
+                          ),
                           icon: const Icon(Icons.open_in_browser),
                           label: const Text('অফিসিয়াল পেজ'),
                         ),

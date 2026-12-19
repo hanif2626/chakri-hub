@@ -3,9 +3,82 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/pdf_download.dart';
+import '../utils/open_external.dart';
+
+
+/// সার্কুলার PDF খোলার একটাই পথ — Home আর Tracker দুটোই এটা ব্যবহার করে।
+/// চাপ দিলেই loading পর্দা আসে (নীরব অপেক্ষা নয়), লিংক খোঁজা শেষ হলে
+/// PDF অ্যাপের ভেতরে খোলে; লিংক না মিললে/ব্যর্থ হলে বাংলায় কারণ জানায়।
+Future<void> openCircularPdf(
+  BuildContext context, {
+  required String title,
+  required List<int> primaryIds,
+  required Future<String?> Function(int primaryId) fetchAdvertisementUrl,
+  String? fallbackUrl,
+}) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 18),
+            Expanded(child: Text('সার্কুলার PDF খোঁজা হচ্ছে…')),
+          ],
+        ),
+      ),
+    ),
+  );
+  String? url;
+  try {
+    final ids = primaryIds.where((id) => id != 0).toList();
+    if (ids.isNotEmpty) {
+      // বিজ্ঞপ্তি পুরো সার্কুলারের একটাই — প্রথম পদেই সাধারণত মেলে।
+      url = await fetchAdvertisementUrl(ids.first);
+      if (url == null && ids.length > 1) {
+        // প্রথমে না মিললে বাকিগুলো একসাথে খোঁজা হয়, একে একে নয়।
+        final rest = await Future.wait(ids.skip(1).map(fetchAdvertisementUrl));
+        for (final u in rest) {
+          if (u != null) {
+            url = u;
+            break;
+          }
+        }
+      }
+    }
+  } catch (_) {
+    url = null;
+  }
+  if (navigator.canPop()) navigator.pop();
+  if (!context.mounted) return;
+  url ??= (fallbackUrl != null && fallbackUrl.isNotEmpty) ? fallbackUrl : null;
+  if (url == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+            'সার্কুলার PDF-এর লিংক পাওয়া যায়নি। নেট চালু করে আবার চেষ্টা করুন।'),
+      ),
+    );
+    return;
+  }
+  if (url.toLowerCase().contains('.pdf')) {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PdfScreen(title: title, url: url!)),
+    );
+    return;
+  }
+  await openExternal(
+    context,
+    url,
+    failMessage: 'PDF-এর পেজ খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
+  );
+}
 
 /// সার্কুলারের বিজ্ঞপ্তি PDF অ্যাপের ভেতরেই খোলে — ব্রাউজারে 404 দেখার ঝামেলা নেই।
 class PdfScreen extends StatefulWidget {
@@ -63,12 +136,11 @@ class _PdfScreenState extends State<PdfScreen> {
     }
   }
 
-  Future<void> _openBrowser() async {
-    final uri = Uri.tryParse(widget.url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _openBrowser() => openExternal(
+        context,
+        widget.url,
+        failMessage: 'ব্রাউজারে খোলা যায়নি। ব্রাউজার আছে কিনা দেখুন।',
+      );
 
   @override
   Widget build(BuildContext context) {
