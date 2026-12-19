@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -93,6 +94,16 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 1; // 1 = সব সার্কুলার (প্রথমে), 0 = আপনার জন্য
   String _query = '';
 
+  /// Typing lag fix: প্রতি অক্ষরে search না চালিয়ে, টাইপ থামার
+  /// ৩০০ মিলিসেকেন্ড পর একবার search চলে। অক্ষর বসা আটকায় না।
+  Timer? _searchDebounce;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
   List<Circular> _base() {
     final c = widget.controller;
     return _tab == 0
@@ -105,10 +116,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool get _searching => _query.trim().isNotEmpty;
 
   /// পদে মিলে যাওয়া ফল: প্রতিটা পদ আলাদা কার্ডে আসবে।
-  List<(Circular, Designation)> _postMatches() {
+  List<(Circular, Designation)> _postMatches(List<Circular> base) {
     if (!_searching) return const [];
     final out = <(Circular, Designation)>[];
-    for (final circular in _base()) {
+    for (final circular in base) {
       for (final d in circular.designations) {
         if (matchesSearchAuto('${d.titleBn} ${d.titleEn}', _query)) {
           out.add((circular, d));
@@ -119,9 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// প্রতিষ্ঠানে মিলে যাওয়া ফল: আগের প্রতিষ্ঠান-কার্ডে আসবে।
-  List<Circular> _orgMatches() {
-    if (!_searching) return _base();
-    return _base()
+  List<Circular> _orgMatches(List<Circular> base) {
+    if (!_searching) return base;
+    return base
         .where((circular) => matchesSearchAuto(
             '${circular.orgName} ${circular.orgNameBn}', _query))
         .toList();
@@ -781,8 +792,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final profile = c.defaultProfile;
-    final postMatches = _appliedPostsLast(_postMatches());
-    final orgMatches = _appliedLast(_orgMatches());
+    final base = _base();
+    final postMatches = _appliedPostsLast(_postMatches(base));
+    final orgMatches = _appliedLast(_orgMatches(base));
     final visibleEmpty = postMatches.isEmpty && orgMatches.isEmpty;
     final personalizedCount =
         TeletalkService.personalized(c.circulars, c.defaultProfile).length;
@@ -890,7 +902,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: (v) {
+                    _searchDebounce?.cancel();
+                    _searchDebounce =
+                        Timer(const Duration(milliseconds: 300), () {
+                      if (mounted) setState(() => _query = v);
+                    });
+                  },
                 ),
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
@@ -941,40 +959,61 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : RefreshIndicator(
                     onRefresh: c.refreshCirculars,
-                    child: ListView(
-                      children: [
-                        // পদে মিললে পদ-কার্ড আগে, প্রতিষ্ঠানে মিললে
-                        // প্রতিষ্ঠান-কার্ড; দুটোতেই মিললে দুটোই।
-                        if (_searching && postMatches.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-                            child: Text(
-                              'পদ অনুযায়ী ফল (${bnNum(postMatches.length)}টি)',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          for (final (circular, d) in postMatches)
-                            _postCard(circular, d),
-                        ],
-                        if (_searching &&
-                            postMatches.isNotEmpty &&
-                            orgMatches.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-                            child: Text(
-                              'প্রতিষ্ঠান অনুযায়ী ফল (${bnNum(orgMatches.length)}টি)',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        for (final circular in orgMatches)
-                          _circularCard(circular),
-                      ],
+                    // ListView.builder: শুধু পর্দায় দেখা card তৈরি হয়,
+                    // তালিকার সব card প্রতি build-এ নয় (typing lag fix)।
+                    // পদে মিললে পদ-কার্ড আগে, প্রতিষ্ঠানে মিললে
+                    // প্রতিষ্ঠান-কার্ড; দুটোতেই মিললে দুটোই।
+                    child: Builder(
+                      builder: (context) {
+                        final postHeader =
+                            (_searching && postMatches.isNotEmpty) ? 1 : 0;
+                        final orgHeader = (_searching &&
+                                postMatches.isNotEmpty &&
+                                orgMatches.isNotEmpty)
+                            ? 1
+                            : 0;
+                        final itemCount = postHeader +
+                            postMatches.length +
+                            orgHeader +
+                            orgMatches.length;
+                        Widget sectionHeader(String text) => Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                              child: Text(
+                                text,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            );
+                        return ListView.builder(
+                          itemCount: itemCount,
+                          itemBuilder: (context, index) {
+                            var i = index;
+                            if (postHeader == 1) {
+                              if (i == 0) {
+                                return sectionHeader(
+                                    'পদ অনুযায়ী ফল (${bnNum(postMatches.length)}টি)');
+                              }
+                              i -= 1;
+                            }
+                            if (i < postMatches.length) {
+                              final (circular, d) = postMatches[i];
+                              return _postCard(circular, d);
+                            }
+                            i -= postMatches.length;
+                            if (orgHeader == 1) {
+                              if (i == 0) {
+                                return sectionHeader(
+                                    'প্রতিষ্ঠান অনুযায়ী ফল (${bnNum(orgMatches.length)}টি)');
+                              }
+                              i -= 1;
+                            }
+                            return _circularCard(orgMatches[i]);
+                          },
+                        );
+                      },
                     ),
                   ),
           ),

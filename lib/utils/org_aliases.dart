@@ -201,24 +201,85 @@ String _compact(String s) => s
     .replaceAll('\u09df', '\u09af\u09bc')
     .replaceAll(RegExp(r'[^a-z0-9\u0980-\u09FF]'), '');
 
-/// query-র সব রূপ: আসলটা + alias বদলে পাওয়া রূপগুলো।
-List<String> searchVariants(String query) {
-  final q = _compact(query.trim());
-  if (q.isEmpty) return const [];
-  final out = <String>{q};
-  for (final (bn, en) in orgAliases) {
-    final b = _compact(bn);
-    final e = _compact(en);
-    if (q.contains(b)) out.add(q.replaceAll(b, e));
-    if (q.contains(e)) out.add(q.replaceAll(e, b));
-  }
-  return out.toList();
+/// Speed cache (typing lag fix): alias/name pair-এর compact রূপ,
+/// প্রতিটা haystack-এর compact/phonetic/skeleton key, আর query-র
+/// সব রূপ একবার হিসাব করে রাখা হয়। আগে প্রতি অক্ষরে, প্রতিটা
+/// পদের জন্য এই হিসাব নতুন করে চলত। মিলের নিয়ম একই আছে।
+final _aliasCompact = <(String, String)>[
+  for (final (bn, en) in orgAliases) (_compact(bn), _compact(en)),
+];
+final _namePairsCompact = <(String, String)>[
+  for (final (bn, en) in orgNamePairs) (_compact(bn), _compact(en)),
+];
+
+class _HaystackKeys {
+  final String compact;
+  final String phonetic;
+  final String skeleton;
+  const _HaystackKeys(this.compact, this.phonetic, this.skeleton);
 }
+
+final _haystackCache = <String, _HaystackKeys>{};
+
+_HaystackKeys _keysFor(String haystack) {
+  final cached = _haystackCache[haystack];
+  if (cached != null) return cached;
+  if (_haystackCache.length >= 5000) _haystackCache.clear();
+  final phonetic = phoneticKey(haystack);
+  final keys = _HaystackKeys(
+    _compact(haystack),
+    phonetic,
+    phonetic.replaceAll(RegExp(r'[aeiou]'), ''),
+  );
+  _haystackCache[haystack] = keys;
+  return keys;
+}
+
+class _PreparedQuery {
+  final List<String> variants;
+  final String compact;
+  final List<(String, String)> tokenKeys;
+  const _PreparedQuery(this.variants, this.compact, this.tokenKeys);
+}
+
+final _queryCache = <String, _PreparedQuery>{};
+
+_PreparedQuery _prepareQuery(String query) {
+  final cached = _queryCache[query];
+  if (cached != null) return cached;
+  if (_queryCache.length >= 32) _queryCache.clear();
+  final q = _compact(query.trim());
+  final variants = <String>{};
+  if (q.isNotEmpty) {
+    variants.add(q);
+    for (final (b, e) in _aliasCompact) {
+      if (q.contains(b)) variants.add(q.replaceAll(b, e));
+      if (q.contains(e)) variants.add(q.replaceAll(e, b));
+    }
+  }
+  final tokenKeys = <(String, String)>[];
+  for (final t in query.trim().split(RegExp(r'\s+'))) {
+    if (t.isEmpty) continue;
+    final phonetic = phoneticKey(t);
+    tokenKeys.add((phonetic, phonetic.replaceAll(RegExp(r'[aeiou]'), '')));
+  }
+  final prepared = _PreparedQuery(
+    List<String>.unmodifiable(variants),
+    q,
+    tokenKeys,
+  );
+  _queryCache[query] = prepared;
+  return prepared;
+}
+
+/// query-র সব রূপ: আসলটা + alias বদলে পাওয়া রূপগুলো।
+List<String> searchVariants(String query) =>
+    _prepareQuery(query).variants;
 
 /// haystack-এ query-র যেকোনো রূপ (বাংলা/ইংরেজি) মিললেই true।
 bool matchesSearch(String haystack, String query) {
-  final hay = _compact(haystack);
-  for (final v in searchVariants(query)) {
+  final hay = _keysFor(haystack).compact;
+  for (final v in _prepareQuery(query).variants) {
     if (hay.contains(v)) return true;
   }
   return false;
@@ -484,32 +545,27 @@ String phoneticKey(String s) {
   return t;
 }
 
-String _skeleton(String s) =>
-    phoneticKey(s).replaceAll(RegExp(r'[aeiou]'), '');
-
-bool _tokenMatches(String hayPhonetic, String haySkeleton, String token) {
-  final p = phoneticKey(token);
+bool _tokenMatches(
+    String hayPhonetic, String haySkeleton, (String, String) tokenKey) {
+  final (p, sk) = tokenKey;
   if (p.isNotEmpty && hayPhonetic.contains(p)) return true;
-  final sk = _skeleton(token);
   return sk.length >= 3 && haySkeleton.contains(sk);
 }
 
 /// অটো সিস্টেম: alias + প্রতিষ্ঠানের বাংলা/ইংরেজি নাম +
 /// ধ্বনিগত মিল — যেকোনো একটায় মিললেই true।
+/// haystack ও query-র key cache থেকে আসে, তাই প্রতি অক্ষরে
+/// phonetic/regex হিসাব আর চলে না।
 bool matchesSearchAuto(String haystack, String query) {
   if (matchesSearch(haystack, query)) return true;
-  final hay = _compact(haystack);
-  for (final (bn, en) in orgNamePairs) {
-    final b = _compact(bn);
-    final e = _compact(en);
-    final q = _compact(query.trim());
-    if (q.contains(b) && hay.contains(e)) return true;
-    if (q.contains(e) && hay.contains(b)) return true;
+  final keys = _keysFor(haystack);
+  final prepared = _prepareQuery(query);
+  final q = prepared.compact;
+  for (final (b, e) in _namePairsCompact) {
+    if (q.contains(b) && keys.compact.contains(e)) return true;
+    if (q.contains(e) && keys.compact.contains(b)) return true;
   }
-  final hayPhonetic = phoneticKey(haystack);
-  final haySkeleton = _skeleton(haystack);
-  final tokens =
-      query.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
-  if (tokens.isEmpty) return false;
-  return tokens.every((t) => _tokenMatches(hayPhonetic, haySkeleton, t));
+  if (prepared.tokenKeys.isEmpty) return false;
+  return prepared.tokenKeys
+      .every((t) => _tokenMatches(keys.phonetic, keys.skeleton, t));
 }
