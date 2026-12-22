@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -10,6 +11,7 @@ import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/filler_script.dart';
 import '../services/sms_payment_service.dart';
+import '../services/webview_download.dart';
 import 'payment_screen.dart';
 import '../utils/open_external.dart';
 
@@ -63,6 +65,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   bool _done = false;
   bool _formReady = false;
   bool _isPreview = false;
+  bool _downloadingCopy = false;
+  String? _copyPdfPath;
   bool _barHidden = false;
 
   // ফর্ম পূরণে কোন প্রোফাইল যাবে: শুরুতে ডিফল্ট প্রোফাইলই থাকে,
@@ -146,6 +150,10 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
         onMessageReceived: _onFilePick,
       )
       ..addJavaScriptChannel(
+        'DownloadFile',
+        onMessageReceived: _onDownloadFile,
+      )
+      ..addJavaScriptChannel(
         'FieldFocus',
         onMessageReceived: (m) {
           // ৯৭–৯৯% পূরণের পর field-এ click করলে বার লুকিয়ে জায়গা
@@ -177,6 +185,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
             _web.runJavaScript(
               "(function(){if(window.__jhFocusHook)return;window.__jhFocusHook=1;document.addEventListener('focusin',function(e){var t=e.target;if(!t||!t.tagName)return;var tag=t.tagName.toLowerCase();if(tag==='input'||tag==='select'||tag==='textarea'){try{FieldFocus.postMessage('focus');}catch(_){}var n=((t.name||'')+' '+(t.id||'')+' '+(t.placeholder||'')).toLowerCase();if(n.indexOf('captcha')>=0||n.indexOf('security')>=0){setTimeout(function(){t.scrollIntoView({block:'center'});},350);}}},true);})();",
             );
+            _web.runJavaScript(WebViewDownload.hookJs);
             _web.runJavaScript(
               "(function(){if(window.__jhFileHook)return;window.__jhFileHook=1;document.addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&(t.type||'').toLowerCase()==='file'){e.preventDefault();e.stopPropagation();window.__jhFileInput=t;FilePick.postMessage(JSON.stringify({name:t.name||'',id:t.id||''}));}},true);})();",
             );
@@ -240,10 +249,16 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
           },
           onNavigationRequest: (req) {
             final scheme = Uri.tryParse(req.url)?.scheme ?? '';
-            if (scheme == 'http' || scheme == 'https') {
-              return NavigationDecision.navigate;
+            if (scheme != 'http' && scheme != 'https') {
+              return NavigationDecision.prevent;
             }
-            return NavigationDecision.prevent;
+            // Download URL পেজ হিসেবে খুললে WebView আবার একই
+            // download-এই ফিরে যায়, ফাইল নামে না — নিজে নামাই।
+            if (WebViewDownload.isDownloadUrl(req.url)) {
+              _downloadCopy(url: req.url, pageUrl: _urlText);
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
           },
         ),
       );
@@ -553,6 +568,80 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     } catch (_) {}
   }
 
+  /// পেজের Download বাটনের click JS hook ধরে এখানে পাঠায়।
+  void _onDownloadFile(JavaScriptMessage message) {
+    final parsed = WebViewDownload.parseMessage(message.message);
+    if (parsed == null) return;
+    _downloadCopy(
+      url: parsed.url,
+      method: parsed.method,
+      fields: parsed.fields,
+      pageUrl: parsed.page,
+    );
+  }
+
+  /// Applicant's Copy PDF নামিয়ে share sheet খোলে — ওখান থেকে
+  /// ফোনে সেভ, Drive-এ রাখা বা print করা যাবে। ব্যর্থ হলে
+  /// কারণটা পর্দায় দেখায়, চুপচাপ নয়।
+  Future<void> _downloadCopy({
+    required String url,
+    String method = 'get',
+    Map<String, String> fields = const {},
+    String pageUrl = '',
+  }) async {
+    if (_downloadingCopy) return;
+    setState(() => _downloadingCopy = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Applicant's Copy ডাউনলোড হচ্ছে…")),
+    );
+    try {
+      final uid = _payUserId ?? '';
+      final file = await WebViewDownload.fetchPdf(
+        url: url,
+        method: method,
+        fields: fields,
+        pageUrl: pageUrl,
+        fileBaseName:
+            uid.isNotEmpty ? 'applicant_copy_$uid' : 'applicant_copy',
+      );
+      if (!mounted) return;
+      setState(() => _copyPdfPath = file.path);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text("Applicant's Copy ডাউনলোড হয়েছে ✓")),
+      );
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
+        text: "Applicant's Copy — ${widget.circular.org}, ${_designation.title}",
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("ডাউনলোড হয়নি: $e")),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingCopy = false);
+    }
+  }
+
+  /// অ্যাপের নিজের বাটন থেকে পেজের Download বাটনটাই চাপি —
+  /// hook ধরে PDF নামিয়ে দেবে। বাটন না থাকলে সেটাই জানাই।
+  Future<void> _tapPageDownload() async {
+    if (_downloadingCopy) return;
+    try {
+      final r =
+          await _web.runJavaScriptReturningResult(WebViewDownload.clickDownloadJs);
+      if (r.toString().replaceAll('"', '') != 'clicked' && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'এই পেজে Download বাটন পাওয়া যায়নি — পেজটা reload করে দেখুন')),
+        );
+      }
+    } catch (_) {}
+  }
+
   void _onProgress(JavaScriptMessage message) {
     try {
       final j = jsonDecode(message.message) as Map<String, dynamic>;
@@ -832,6 +921,20 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               '${_payDeadline != null ? '\nফি দেওয়ার শেষ সময়: $_payDeadline' : ''}'
               '${_payStage == 'paid' && _payPassword != null ? '\nPassword: $_payPassword (ট্র্যাকারে সেভ হয়েছে)' : ''}',
               style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _downloadingCopy ? null : _tapPageDownload,
+              icon: Icon(_downloadingCopy
+                  ? Icons.hourglass_top
+                  : Icons.download),
+              label: Text(_downloadingCopy
+                  ? 'ডাউনলোড হচ্ছে…'
+                  : _copyPdfPath != null
+                      ? "Applicant's Copy আবার ডাউনলোড করুন"
+                      : "Applicant's Copy ডাউনলোড করুন"),
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50)),
             ),
             const SizedBox(height: 10),
             if (_payStage == '')

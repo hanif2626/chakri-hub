@@ -1,16 +1,16 @@
 import 'dart:async';
-import 'dart:io';
+
 
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../app_controller.dart';
 import '../services/sms_payment_service.dart';
+import '../services/webview_download.dart';
 import '../widgets/admin_whatsapp_button.dart';
 import 'payment_screen.dart';
 import '../utils/open_external.dart';
@@ -300,11 +300,24 @@ class _AdmitScreenState extends State<AdmitScreen> {
     });
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'DownloadFile',
+        onMessageReceived: (message) {
+          final parsed = WebViewDownload.parseMessage(message.message);
+          if (parsed == null) return;
+          _downloadPdf(parsed.url,
+              method: parsed.method,
+              fields: parsed.fields,
+              pageUrl: parsed.page);
+        },
+      )
       ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (_) => _autofill(),
+        onPageFinished: (_) {
+          _web.runJavaScript(WebViewDownload.hookJs);
+          _autofill();
+        },
         onNavigationRequest: (request) {
-          final url = request.url.toLowerCase();
-          if (url.contains('.pdf') || url.contains('download')) {
+          if (WebViewDownload.isDownloadUrl(request.url)) {
             _downloadPdf(request.url);
             return NavigationDecision.prevent;
           }
@@ -342,30 +355,35 @@ class _AdmitScreenState extends State<AdmitScreen> {
   String _js(String v) =>
       "'${v.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'";
 
-  Future<void> _downloadPdf(String url) async {
+  Future<void> _downloadPdf(
+    String url, {
+    String method = 'get',
+    Map<String, String> fields = const {},
+    String pageUrl = '',
+  }) async {
     if (_downloading) return;
     setState(() => _downloading = true);
     try {
-      final cookies =
-          await WebViewCookieManager().getCookies(domain: Uri.parse(url));
-      final res = await http.get(Uri.parse(url), headers: {
-        if (cookies.isNotEmpty)
-          'cookie': cookies.map((c) => '${c.name}=${c.value}').join('; '),
-        'user-agent':
-            'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
-      }).timeout(const Duration(seconds: 40));
-      if (res.statusCode != 200 || res.bodyBytes.length < 100) {
-        throw 'PDF নামানো যায়নি';
+      final uid = widget.userId ?? '';
+      final file = await WebViewDownload.fetchPdf(
+        url: url,
+        method: method,
+        fields: fields,
+        pageUrl: pageUrl,
+        fileBaseName: widget.appliedForm
+            ? (uid.isNotEmpty ? 'applicant_copy_$uid' : 'applicant_copy')
+            : 'admit_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (mounted) {
+        setState(() => _pdfPath = file.path);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PDF ডাউনলোড হয়েছে ✓')),
+        );
       }
-      final dir = await getApplicationDocumentsDirectory();
-      final file = File(
-          '${dir.path}/admit_${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await file.writeAsBytes(res.bodyBytes, flush: true);
-      if (mounted) setState(() => _pdfPath = file.path);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('অ্যাডমিট PDF নামানো যায়নি: $e')));
+            SnackBar(content: Text('PDF নামানো যায়নি: $e')));
       }
     } finally {
       if (mounted) setState(() => _downloading = false);
