@@ -14,10 +14,12 @@ const appVersion = '1.2.0';
 /// GitHub build-এ (define ছাড়া) আগের মতোই self-update চলবে।
 const amazonBuild = bool.fromEnvironment('AMAZON_BUILD');
 
-/// এই build-এর release নম্বর (GitHub release tag v27 = 27)।
-/// প্রতিটি নতুন build-এ এই নম্বর ও pubspec-এর +নম্বর একসাথে বাড়াতে হবে,
-/// নাহলে আপডেট পেজ বারবার আসবে।
-const appRelease = 93;
+/// এই build-এর release নম্বর (GitHub release tag v108 = 108)।
+/// CI build-এ --build-number=run_number দেওয়া হয়, তাই ফোনে ইনস্টল
+/// করা versionCode থেকেই আসল release নম্বর পাওয়া যায় (নিচে
+/// normalizeVersionCode দেখুন)। এই ধ্রুবক শুধু fallback — তবু
+/// pubspec-এর +নম্বরের সাথে মিলিয়ে রাখতে হবে।
+const appRelease = 108;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =
@@ -50,6 +52,38 @@ class DownloadProgress {
 class UpdateService {
   static const _channel = MethodChannel('jobhub/install');
 
+  /// ইনস্টল করা versionCode থেকে release নম্বর বের করে।
+  ///
+  /// --split-per-abi build-এ Flutter versionCode-এর সাথে
+  /// 1000 * ABI নম্বর যোগ করে (arm64-v8a = 2), তাই release 108-এর
+  /// APK-র versionCode হয় 2108, 108 নয়। এই offset বাদ না দিয়ে
+  /// সরাসরি GitHub tag-এর (108) সাথে তুলনা করলেই 2108 > 108 হয়ে
+  /// আপডেট পেজ কখনোই আসে না — এটাই ছিল আসল bug।
+  static int normalizeVersionCode(int installed) =>
+      installed >= 1000 ? installed % 1000 : installed;
+
+  /// বর্তমান release নম্বর: ইনস্টল করা APK থেকে পাওয়া নম্বর ও
+  /// কোডের appRelease-এর মধ্যে বড়টা।
+  static int currentRelease(int installed) {
+    final normalized = normalizeVersionCode(installed);
+    return normalized > appRelease ? normalized : appRelease;
+  }
+
+  /// Release-এর asset তালিকা থেকে GitHub flavor-এর APK বাছে।
+  /// Amazon flavor-এর APK কখনোই নয় — ওটাতে self-update বন্ধ,
+  /// ভুল করে ওটা ইনস্টল হলে আপডেট পেজ আর কখনো আসবে না।
+  /// (API তালিকায় amazon asset-টাই আগে আসে।)
+  static String? pickApkAssetName(List<String> names) {
+    for (final name in names) {
+      if (name.toLowerCase() == 'chakrihub-arm64.apk') return name;
+    }
+    for (final name in names) {
+      final lower = name.toLowerCase();
+      if (lower.endsWith('.apk') && !lower.contains('amazon')) return name;
+    }
+    return null;
+  }
+
   /// ফোনে ইনস্টল করা আসল versionCode। পড়া না গেলে 0।
   Future<int> _installedVersionCode() async {
     try {
@@ -66,12 +100,10 @@ class UpdateService {
   Future<UpdateInfo?> checkForUpdate() async {
     if (amazonBuild) return null;
     try {
-      // বর্তমান সংস্করণ = কোডের appRelease ও ফোনে ইনস্টল করা
-      // versionCode-এর মধ্যে বড়টা। বাইরে থেকে (Chrome দিয়ে) সর্বশেষ
-      // APK ইনস্টল করা থাকলে তার versionCode-ই সর্বশেষ tag-এর সমান,
-      // তাই আপডেট পেজ আর আসবে না — appRelease বসাতে ভুল হলেও নয়।
+      // বর্তমান release = ইনস্টল করা versionCode থেকে ABI offset
+      // বাদ দেওয়া নম্বর (2108 -> 108) ও appRelease-এর বড়টা।
       final installed = await _installedVersionCode();
-      final current = installed > appRelease ? installed : appRelease;
+      final current = currentRelease(installed);
       final res = await http.get(Uri.parse(updateCheckUrl), headers: {
         'accept': 'application/vnd.github+json',
         'user-agent': 'JobHub/$appVersion',
@@ -84,19 +116,22 @@ class UpdateService {
       final tagNum = int.tryParse(tag);
       if (tagNum == null || tagNum <= current) return null;
       final assets = (m['assets'] as List?) ?? const [];
-      for (final a in assets) {
-        final asset = Map<String, dynamic>.from(a as Map);
-        final name = (asset['name'] ?? '').toString().toLowerCase();
-        if (name.endsWith('.apk')) {
-          return UpdateInfo(
-            version: tag,
-            notes: (m['body'] ?? '').toString().trim(),
-            apkUrl: (asset['browser_download_url'] ?? '').toString(),
-            sizeBytes: (asset['size'] as num?)?.toInt(),
-          );
-        }
-      }
-      return null;
+      final parsed = [
+        for (final a in assets) Map<String, dynamic>.from(a as Map),
+      ];
+      final picked = pickApkAssetName([
+        for (final asset in parsed) (asset['name'] ?? '').toString(),
+      ]);
+      if (picked == null) return null;
+      final asset = parsed.firstWhere(
+        (a) => (a['name'] ?? '').toString() == picked,
+      );
+      return UpdateInfo(
+        version: tag,
+        notes: (m['body'] ?? '').toString().trim(),
+        apkUrl: (asset['browser_download_url'] ?? '').toString(),
+        sizeBytes: (asset['size'] as num?)?.toInt(),
+      );
     } catch (_) {
       return null;
     }

@@ -76,6 +76,34 @@ void main() {
     expect(amazonBuild, false);
   });
 
+  test('update check strips split-abi versionCode offset', () {
+    // arm64 split APK: versionCode = 2000 + release নম্বর।
+    // এই offset বাদ না দিলে 2099 > tag 107 হয়ে আপডেট পেজ
+    // কখনোই আসত না — আসল bug এটাই ছিল।
+    expect(UpdateService.normalizeVersionCode(2099), 99);
+    expect(UpdateService.normalizeVersionCode(2108), 108);
+    expect(UpdateService.normalizeVersionCode(108), 108);
+    expect(UpdateService.normalizeVersionCode(0), 0);
+    expect(UpdateService.currentRelease(2108), 108);
+    expect(UpdateService.currentRelease(0), appRelease);
+  });
+
+  test('update picks github apk, never amazon flavor', () {
+    // API তালিকায় amazon asset আগে আসে; ওটা ইনস্টল হলে
+    // self-update বন্ধ হয়ে আপডেট পেজ আর আসবে না।
+    expect(
+      UpdateService.pickApkAssetName([
+        'ChakriHub-amazon-arm64.apk',
+        'ChakriHub-arm64.apk',
+      ]),
+      'ChakriHub-arm64.apk',
+    );
+    expect(
+      UpdateService.pickApkAssetName(['ChakriHub-amazon-arm64.apk']),
+      isNull,
+    );
+  });
+
   test('version compare', () {
     expect(UpdateService.isNewer('1.0.1', '1.0.0'), true);
     expect(UpdateService.isNewer('1.0.0', '1.0.0'), false);

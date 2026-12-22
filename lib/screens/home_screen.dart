@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 import '../services/teletalk_service.dart';
 import '../services/theme_settings.dart';
+import '../services/update_service.dart';
 import '../utils/open_external.dart';
 import '../utils/org_aliases.dart';
 import 'apply_filler_screen.dart';
@@ -779,11 +780,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     'https://jobhub.hsarder43.workers.dev/privacy-policy.html',
                   ),
                 ),
-                const ListTile(
+                ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.info_outline),
-                  title: Text('Job Hub'),
-                  subtitle: Text('সংস্করণ ৪৯'),
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text('Job Hub'),
+                  subtitle: Text('সংস্করণ ${bnNum(appRelease)}'),
                 ),
               ],
             ),
