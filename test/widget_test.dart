@@ -7,6 +7,7 @@ import 'package:jobhub/services/notification_service.dart';
 import 'package:jobhub/services/profile_store.dart';
 import 'package:jobhub/services/teletalk_service.dart';
 import 'package:jobhub/services/update_service.dart';
+import 'package:jobhub/services/filler_script.dart';
 
 void main() {
   testWidgets('app starts and shows title', (tester) async {
@@ -314,6 +315,26 @@ void main() {
     expect(p.photoPath, '');
     expect(p.signaturePath, '');
     expect(p.get('nameEn'), 'Legacy');
+  });
+
+  test('graduation/masters if-applicable auto mark script', () {
+    // প্রোফাইলে স্নাতক/মাস্টার্স তথ্য থাকলে filler-এ Yes যাবে এবং
+    // checkbox-টাই খোঁজা হবে (section-এর select ঘর নয় — ওটাই ছিল
+    // mark না হওয়ার কারণ)।
+    final p = ApplicantProfile(
+      id: 'x',
+      values: {'gradExam': 'Honors', 'mastersExam': 'M.A'},
+    );
+    final script = buildFillerScript(p);
+    expect(script, contains('"gradApplicable":"Yes"'));
+    expect(script, contains('"mastersApplicable":"Yes"'));
+    expect(script, contains("key:'gradApplicable', checkboxOnly:true"));
+    expect(script, contains("key:'mastersApplicable', checkboxOnly:true"));
+    expect(script, contains('function applicableBox(level)'));
+    // তথ্য না থাকলে mark করার নির্দেশ যাবে না।
+    final empty = buildFillerScript(ApplicantProfile(id: 'y', values: {}));
+    expect(empty, isNot(contains('"gradApplicable":"Yes"')));
+    expect(empty, isNot(contains('"mastersApplicable":"Yes"')));
   });
 
   test('document keeps its profile id', () {

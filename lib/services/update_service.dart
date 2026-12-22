@@ -14,12 +14,12 @@ const appVersion = '1.2.0';
 /// GitHub build-এ (define ছাড়া) আগের মতোই self-update চলবে।
 const amazonBuild = bool.fromEnvironment('AMAZON_BUILD');
 
-/// এই build-এর release নম্বর (GitHub release tag v110 = 110)।
+/// এই build-এর release নম্বর (GitHub release tag v111 = 111)।
 /// CI build-এ --build-number=run_number দেওয়া হয়, তাই ফোনে ইনস্টল
 /// করা versionCode থেকেই আসল release নম্বর পাওয়া যায় (নিচে
 /// normalizeVersionCode দেখুন)। এই ধ্রুবক শুধু fallback — তবু
 /// pubspec-এর +নম্বরের সাথে মিলিয়ে রাখতে হবে।
-const appRelease = 110;
+const appRelease = 111;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =

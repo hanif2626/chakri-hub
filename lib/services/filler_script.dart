@@ -190,9 +190,73 @@ const _script = r'''
     }
     return val;
   }
+  // কোন section-এর নিচে element-টা আছে: document order-এ সবচেয়ে কাছের
+  // আগের ছোট heading লেখা দেখে। Graduation/Masters-এর "If Applicable"
+  // checkbox আলাদা করে চিনতে এটাই লাগে।
+  function headingLevelBefore(el){
+    var heads=document.querySelectorAll('h1,h2,h3,h4,h5,legend,th,td,div,span,p,label');
+    var found='';
+    for(var i=0;i<heads.length;i++){
+      var h=heads[i];
+      if(h===el) continue;
+      if(!(h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      var t=norm(h.innerText||h.textContent||'');
+      if(!t || t.length>80) continue;
+      if(/masters|মাস্টার্স/.test(t)) found='masters';
+      else if(/graduation|স্নাতক/.test(t)) found='grad';
+      else if(/(ssc|hsc|jsc)/.test(t) && /(level|equivalent)/.test(t)) found='other';
+    }
+    return found;
+  }
+  // "If Applicable" checkbox খোঁজা। আগে generic findField সব ঘরের মধ্যে
+  // score মিলিয়ে বাছত — Graduation section-এর select/input ঘরের row
+  // লেখাতেও "graduation + if applicable" থাকায় checkbox-এর বদলে ওই
+  // ঘরটাই বাছা হয়ে যেত, তারপর "Yes" option না পেয়ে mark-ই হতো না।
+  // এখন শুধু checkbox-গুলোর মধ্যেই খোঁজা হয়, লুকানো (custom style)
+  // checkbox-ও বাদ যায় না।
+  function applicableBox(level){
+    var boxes=document.querySelectorAll('input[type=checkbox]');
+    var best=null, bestScore=0;
+    for(var i=0;i<boxes.length;i++){
+      var b=boxes[i];
+      var idname=((b.name||'')+' '+(b.id||'')).toLowerCase();
+      if(/same|declaration|agree|premium/.test(idname)) continue;
+      var txt=norm(labelText(b)+' '+idname);
+      if(/same as present|declaration|i agree/.test(txt)) continue;
+      if(level==='grad' && /master/.test(idname)) continue;
+      if(level==='masters' && /grad/.test(idname) && !/post/.test(idname)) continue;
+      var score=0;
+      if(txt.indexOf('if applicable')>=0) score+=20;
+      if(level==='grad' && /grad/.test(idname)) score+=30;
+      if(level==='masters' && /master/.test(idname)) score+=30;
+      var lv=headingLevelBefore(b);
+      if(lv===level) score+=25;
+      else if(lv) continue;
+      if(score>bestScore){ bestScore=score; best=b; }
+    }
+    return bestScore>=20 ? best : null;
+  }
   async function fillOne(def){
     var val = DATA[def.key];
     if(!val) return true;
+    if(def.checkboxOnly){
+      var box=null, endBox=Date.now()+(def.wait||3000);
+      while(Date.now()<endBox){
+        box=applicableBox(def.section);
+        if(box) break;
+        await sleep(100);
+      }
+      if(!box) return false;
+      try{ box.scrollIntoView({block:'center', behavior:'auto'}); }catch(e){}
+      if(!box.checked){
+        var lab = box.id ? document.querySelector('label[for="'+CSS.escape(box.id)+'"]') : box.closest('label');
+        if(!visible(box) && lab) lab.click(); else box.click();
+        await sleep(300);
+        if(!box.checked){ box.checked=true; fire(box); await sleep(300); }
+      }
+      refreshFields();
+      return box.checked;
+    }
     var el = await waitField(def, def.wait||1500);
     if(!el) return !!def.optional;
     try{ el.scrollIntoView({block:'center', behavior:'auto'}); el.style.outline='2px solid #2e7d32'; setTimeout(function(){ el.style.outline=''; }, 700); }catch(e){}
@@ -281,7 +345,7 @@ const _script = r'''
     {key:'hscYear', selectOnly:true, bn:'HSC পাসের সাল', kw:['passing year','year'], section:'hsc'},
     {key:'hscResultType', selectOnly:true, bn:'HSC ফলাফলের ধরন', kw:['result'], section:'hsc'},
     {key:'hscGpa', inputOnly:true, bn:'HSC GPA', kw:['gpa','cgpa','result'], section:'hsc', wait:6000},
-    {key:'gradApplicable', bn:'Graduation — If Applicable', kw:['graduation','if applicable'], section:'grad'},
+    {key:'gradApplicable', checkboxOnly:true, bn:'Graduation — If Applicable', kw:['graduation','if applicable'], section:'grad'},
     {key:'gradExam', selectOnly:true, bn:'স্নাতক পরীক্ষার নাম', kw:['examination'], section:'grad', wait:3000},
     {key:'gradUniversity', selectOnly:true, bn:'স্নাতক বিশ্ববিদ্যালয়', kw:['university','institute'], section:'grad'},
     {key:'gradSubject', selectOnly:true, bn:'স্নাতক বিষয়/ডিগ্রি', kw:['subject','degree'], section:'grad', wait:6000},
@@ -289,7 +353,7 @@ const _script = r'''
     {key:'gradResultType', selectOnly:true, bn:'স্নাতক ফলাফলের ধরন', kw:['result'], section:'grad'},
     {key:'gradResult', inputOnly:true, bn:'স্নাতক ফলাফল', kw:['cgpa','result'], section:'grad', wait:3000},
     {key:'gradDuration', selectOnly:true, bn:'স্নাতক কোর্সের মেয়াদ', kw:['duration','course duration'], section:'grad'},
-    {key:'mastersApplicable', bn:'Masters — If Applicable', kw:['masters','if applicable'], section:'masters'},
+    {key:'mastersApplicable', checkboxOnly:true, bn:'Masters — If Applicable', kw:['masters','if applicable'], section:'masters'},
     {key:'mastersExam', selectOnly:true, bn:'মাস্টার্স পরীক্ষার নাম', kw:['examination'], section:'masters', wait:3000},
     {key:'mastersUniversity', selectOnly:true, bn:'মাস্টার্স বিশ্ববিদ্যালয়', kw:['university','institute'], section:'masters'},
     {key:'mastersSubject', selectOnly:true, bn:'মাস্টার্স বিষয়/ডিগ্রি', kw:['subject','degree'], section:'masters', wait:6000},
