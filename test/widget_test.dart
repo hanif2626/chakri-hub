@@ -8,6 +8,7 @@ import 'package:jobhub/services/profile_store.dart';
 import 'package:jobhub/services/teletalk_service.dart';
 import 'package:jobhub/services/update_service.dart';
 import 'package:jobhub/services/filler_script.dart';
+import 'package:jobhub/services/pdf_share.dart';
 
 void main() {
   testWidgets('app starts and shows title', (tester) async {
@@ -103,6 +104,17 @@ void main() {
       UpdateService.pickApkAssetName(['ChakriHub-amazon-arm64.apk']),
       isNull,
     );
+  });
+
+  test('pdf share sends file name and app link text', () {
+    // শেয়ারে আসল PDF ফাইলের সাথে অ্যাপের ডাউনলোড লিংকও যাবে।
+    expect(pdfShareText('ডাক বিভাগ সার্কুলার'),
+        contains('https://github.com/hanif2626/chakri-hub/releases/latest'));
+    expect(pdfShareText('ডাক বিভাগ সার্কুলার'), contains('ডাক বিভাগ সার্কুলার'));
+    expect(pdfShareFileName('ডাক বিভাগ: পোস্টম্যান/মেইল গার্ড'),
+        'ডাক বিভাগ পোস্টম্যান মেইল গার্ড.pdf');
+    expect(pdfShareFileName('  '), 'Job Hub PDF.pdf');
+    expect(pdfShareFileName('notice.PDF'), 'notice.PDF');
   });
 
   test('version compare', () {

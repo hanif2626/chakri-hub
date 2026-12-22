@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../services/pdf_download.dart';
+import '../services/pdf_share.dart';
 import '../utils/open_external.dart';
 
 /// রেজাল্ট PDF viewer — ভেতরে রোল নম্বর খোঁজা যায় (highlightসহ)।
@@ -104,6 +105,26 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
     _searcher.startTextSearch(_rollPattern(roll), caseInsensitive: true);
   }
 
+  Future<void> _sharePdf() async {
+    final path = _path;
+    if (path == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('PDF নামানো শেষ হলে শেয়ার করা যাবে।')),
+      );
+      return;
+    }
+    try {
+      await sharePdfFile(path: path, title: widget.title);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PDF শেয়ার হয়নি: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _openBrowser() => openExternal(
         context,
         widget.url,
@@ -116,6 +137,11 @@ class _ResultPdfScreenState extends State<ResultPdfScreen> {
       appBar: AppBar(
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'PDF শেয়ার করুন',
+            onPressed: _sharePdf,
+          ),
           IconButton(
             icon: const Icon(Icons.open_in_browser),
             tooltip: 'ব্রাউজারে খুলুন',

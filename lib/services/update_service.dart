@@ -19,7 +19,7 @@ const amazonBuild = bool.fromEnvironment('AMAZON_BUILD');
 /// করা versionCode থেকেই আসল release নম্বর পাওয়া যায় (নিচে
 /// normalizeVersionCode দেখুন)। এই ধ্রুবক শুধু fallback — তবু
 /// pubspec-এর +নম্বরের সাথে মিলিয়ে রাখতে হবে।
-const appRelease = 111;
+const appRelease = 112;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =
