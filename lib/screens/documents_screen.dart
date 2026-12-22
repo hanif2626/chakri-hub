@@ -54,12 +54,26 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final picked = await FilePicker.platform.pickFiles();
     final file = picked?.files.single;
     if (file == null) return;
+    final isPhotoSign =
+        result.contains('ছবি') || result.contains('স্বাক্ষর');
     await controller.addDocument(DocumentEntry(
       id: 'doc${DateTime.now().millisecondsSinceEpoch}',
       type: result,
       name: file.name,
       path: file.path ?? '',
+      // ডকুমেন্ট পর্দা থেকে ছবি/স্বাক্ষর দিলে সেটা ডিফল্ট
+      // প্রোফাইলের — অন্য প্রোফাইলে যাবে না।
+      profileId: isPhotoSign ? controller.defaultProfile.id : '',
     ));
+    if (isPhotoSign && (file.path ?? '').isNotEmpty) {
+      final profile = controller.defaultProfile;
+      if (result.contains('স্বাক্ষর')) {
+        profile.signaturePath = file.path!;
+      } else {
+        profile.photoPath = file.path!;
+      }
+      await controller.saveProfiles();
+    }
   }
 
   /// NID কার্ডের ছবি বেছে ফোনের ভেতরেই scan করা হয় — ছবি বা তথ্য

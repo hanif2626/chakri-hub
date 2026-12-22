@@ -10,13 +10,6 @@ import '../models/models.dart';
 
 const teletalkGreen = Color(0xFF009444);
 
-String? _photoPath(AppController controller) {
-  for (final d in controller.documents.reversed) {
-    if (d.type.contains('ছবি') && d.path.isNotEmpty) return d.path;
-  }
-  return null;
-}
-
 class ProfileListScreen extends StatelessWidget {
   final AppController controller;
   const ProfileListScreen({super.key, required this.controller});
@@ -39,10 +32,10 @@ class ProfileListScreen extends StatelessWidget {
                 child: ListTile(
                   leading: CircleAvatar(
                     backgroundColor: teletalkGreen,
-                    backgroundImage: _photoPath(controller) != null
-                        ? FileImage(File(_photoPath(controller)!))
+                    backgroundImage: p.photoPath.isNotEmpty
+                        ? FileImage(File(p.photoPath))
                         : null,
-                    child: _photoPath(controller) == null
+                    child: p.photoPath.isEmpty
                         ? const Icon(Icons.person, color: Colors.white)
                         : null,
                   ),
@@ -80,14 +73,33 @@ class ProfileListScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) =>
-                          ProfileEditScreen(controller: controller, profile: p),
+                          ProfileEditScreen(
+                            key: ValueKey(p.id),
+                            controller: controller,
+                            profile: p,
+                          ),
                     ),
                   ),
                 ),
               ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: controller.addProfile,
+              // নতুন প্রোফাইল বানিয়েই সরাসরি সেটার সম্পাদনা পর্দা
+              // খুলবে, যাতে ভুল করে আগের (ডিফল্ট) প্রোফাইল সম্পাদনা
+              // না হয়ে যায়।
+              onPressed: () async {
+                final profile = await controller.addProfile();
+                if (!context.mounted) return;
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ProfileEditScreen(
+                      key: ValueKey(profile.id),
+                      controller: controller,
+                      profile: profile,
+                    ),
+                  ),
+                );
+              },
               icon: const Icon(Icons.add),
               label: const Text('নতুন প্রোফাইল'),
             ),
@@ -136,12 +148,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     super.dispose();
   }
 
-  DocumentEntry? _docOf(String typePart) {
-    // সর্বশেষ যোগ করা ছবি/স্বাক্ষরটাই দেখাবে।
-    for (final d in widget.controller.documents.reversed) {
-      if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
-    }
-    return null;
+  // ছবি/স্বাক্ষর এই প্রোফাইলের নিজের — অন্য প্রোফাইলেরটা নয়।
+  String? _pathOf(String typePart) {
+    final path = typePart.contains('স্বাক্ষর')
+        ? widget.profile.signaturePath
+        : widget.profile.photoPath;
+    return path.isEmpty ? null : path;
   }
 
   Future<void> _pickDoc(String type) async {
@@ -161,11 +173,20 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       ),
     );
     if (cropped == null || !mounted) return;
+    // শুধু এই প্রোফাইলেই বসবে; অন্য প্রোফাইলের ছবি/স্বাক্ষর
+    // বদলাবে না।
+    if (type.contains('স্বাক্ষর')) {
+      widget.profile.signaturePath = cropped;
+    } else {
+      widget.profile.photoPath = cropped;
+    }
+    await widget.controller.saveProfiles();
     await widget.controller.addDocument(DocumentEntry(
       id: 'doc${DateTime.now().millisecondsSinceEpoch}',
       type: type,
       name: cropped.split('/').last,
       path: cropped,
+      profileId: widget.profile.id,
     ));
     if (!mounted) return;
     setState(() {});
@@ -188,8 +209,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }
 
   Widget _photoSignSection() {
-    final photo = _docOf('ছবি');
-    final sign = _docOf('স্বাক্ষর');
+    final photo = _pathOf('ছবি');
+    final sign = _pathOf('স্বাক্ষর');
     return _section('ছবি ও স্বাক্ষর', [
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +224,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               radius: 42,
               backgroundColor: const Color(0xFFE8F5E9),
               backgroundImage:
-                  photo != null ? FileImage(File(photo.path)) : null,
+                  photo != null ? FileImage(File(photo)) : null,
               child: photo == null
                   ? const Icon(Icons.person, size: 44, color: teletalkGreen)
                   : null,
@@ -241,7 +262,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       borderRadius: BorderRadius.circular(8),
                       color: Colors.white,
                     ),
-                    child: Image.file(File(sign.path), fit: BoxFit.contain),
+                    child: Image.file(File(sign), fit: BoxFit.contain),
                   ),
                 const SizedBox(height: 4),
                 Row(

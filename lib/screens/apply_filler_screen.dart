@@ -452,11 +452,35 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     } catch (_) {}
   }
 
-  /// সেভ করা ছবি/স্বাক্ষর — একই ধরন একবারই (সর্বশেষটা)।
+  /// আবেদনে ডিফল্ট প্রোফাইলের নিজের ছবি/স্বাক্ষরই যাবে — অন্য
+  /// প্রোফাইলের ছবি ভুল করে যাবে না। পুরনো global ডকুমেন্ট
+  /// (profileId খালি) শুধু ডিফল্ট প্রোফাইলের ছবি সেভ না থাকলে।
   List<DocumentEntry> _savedDocs() {
+    final profile = widget.controller.defaultProfile;
+    final out = <DocumentEntry>[];
+    if (profile.photoPath.isNotEmpty) {
+      out.add(DocumentEntry(
+        id: 'profile-photo',
+        type: 'ছবি (Photo)',
+        name: profile.photoPath.split('/').last,
+        path: profile.photoPath,
+        profileId: profile.id,
+      ));
+    }
+    if (profile.signaturePath.isNotEmpty) {
+      out.add(DocumentEntry(
+        id: 'profile-sign',
+        type: 'স্বাক্ষর (Signature)',
+        name: profile.signaturePath.split('/').last,
+        path: profile.signaturePath,
+        profileId: profile.id,
+      ));
+    }
+    if (out.isNotEmpty) return out;
     final byType = <String, DocumentEntry>{};
     for (final d in widget.controller.documents) {
       if (d.path.isEmpty) continue;
+      if (d.profileId.isNotEmpty && d.profileId != profile.id) continue;
       if (!d.type.contains('ছবি') && !d.type.contains('স্বাক্ষর')) continue;
       byType[d.type] = d;
     }

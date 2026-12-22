@@ -249,4 +249,53 @@ void main() {
     expect(TeletalkService.eligibleDistricts(rajshahi),
         containsAll(['Rajshahi', 'Joypurhat', 'Bogura']));
   });
+
+  test('profiles keep separate data, photo and signature', () {
+    final first = ApplicantProfile(
+      id: 'p1',
+      isDefault: true,
+      photoPath: '/tmp/first.jpg',
+      signaturePath: '/tmp/first-sign.jpg',
+      values: {'nameEn': 'First Person'},
+    );
+    final second = ApplicantProfile(id: 'p2', profileName: 'প্রোফাইল ২');
+    second.set('nameEn', 'Second Person');
+    second.photoPath = '/tmp/second.jpg';
+    second.signaturePath = '/tmp/second-sign.jpg';
+
+    // নতুন প্রোফাইলে বদলালে আগেরটা বদলাবে না।
+    expect(first.get('nameEn'), 'First Person');
+    expect(first.photoPath, '/tmp/first.jpg');
+    expect(first.signaturePath, '/tmp/first-sign.jpg');
+
+    final backFirst = ApplicantProfile.fromJson(first.toJson());
+    final backSecond = ApplicantProfile.fromJson(second.toJson());
+    expect(backFirst.photoPath, '/tmp/first.jpg');
+    expect(backSecond.photoPath, '/tmp/second.jpg');
+    expect(backSecond.signaturePath, '/tmp/second-sign.jpg');
+    expect(backSecond.get('nameEn'), 'Second Person');
+  });
+
+  test('legacy profile json without photo paths loads empty', () {
+    final p = ApplicantProfile.fromJson({
+      'id': 'p1',
+      'profileName': 'আমার প্রোফাইল',
+      'isDefault': true,
+      'values': {'nameEn': 'Legacy'},
+    });
+    expect(p.photoPath, '');
+    expect(p.signaturePath, '');
+    expect(p.get('nameEn'), 'Legacy');
+  });
+
+  test('document keeps its profile id', () {
+    const doc = DocumentEntry(
+      id: 'd1',
+      type: 'ছবি (Photo)',
+      name: 'a.jpg',
+      path: '/tmp/a.jpg',
+      profileId: 'p2',
+    );
+    expect(DocumentEntry.fromJson(doc.toJson()).profileId, 'p2');
+  });
 }

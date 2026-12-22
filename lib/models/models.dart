@@ -16,6 +16,11 @@ class ApplicantProfile {
   bool isDefault;
   String target1;
   String target2;
+  // ছবি/স্বাক্ষর প্রতিটা প্রোফাইলের নিজের — আগে global ডকুমেন্ট
+  // তালিকার সর্বশেষ ছবি সব প্রোফাইলে দেখাত, তাই নতুন প্রোফাইলে
+  // ছবি বদলালে আগের প্রোফাইলের ছবিও বদলে যেত।
+  String photoPath;
+  String signaturePath;
   final Map<String, String> values;
 
   ApplicantProfile({
@@ -24,6 +29,8 @@ class ApplicantProfile {
     this.isDefault = false,
     this.target1 = '',
     this.target2 = '',
+    this.photoPath = '',
+    this.signaturePath = '',
     Map<String, String>? values,
   }) : values = values ?? {};
 
@@ -188,6 +195,8 @@ class ApplicantProfile {
         'isDefault': isDefault,
         'target1': target1,
         'target2': target2,
+        'photoPath': photoPath,
+        'signaturePath': signaturePath,
         'values': values,
       };
 
@@ -209,6 +218,8 @@ class ApplicantProfile {
       isDefault: j['isDefault'] as bool? ?? false,
       target1: j['target1']?.toString() ?? '',
       target2: j['target2']?.toString() ?? '',
+      photoPath: j['photoPath']?.toString() ?? '',
+      signaturePath: j['signaturePath']?.toString() ?? '',
       values: values,
     );
   }
@@ -512,22 +523,32 @@ class DocumentEntry {
   final String type;
   final String name;
   final String path;
+  // কোন প্রোফাইলের ডকুমেন্ট (ছবি/স্বাক্ষর)। খালি = পুরনো global
+  // ডকুমেন্ট, শুধু ডিফল্ট প্রোফাইলের বলে ধরা হবে।
+  final String profileId;
 
   const DocumentEntry({
     required this.id,
     required this.type,
     required this.name,
     required this.path,
+    this.profileId = '',
   });
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'type': type, 'name': name, 'path': path};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type,
+        'name': name,
+        'path': path,
+        'profileId': profileId,
+      };
 
   factory DocumentEntry.fromJson(Map<String, dynamic> j) => DocumentEntry(
         id: j['id']?.toString() ?? '',
         type: j['type']?.toString() ?? '',
         name: j['name']?.toString() ?? '',
         path: j['path']?.toString() ?? '',
+        profileId: j['profileId']?.toString() ?? '',
       );
 
   static const types = [

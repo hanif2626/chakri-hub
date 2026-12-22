@@ -151,11 +151,11 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
   }
 
-  DocumentEntry? _docOf(String typePart) {
-    for (final d in widget.controller.documents.reversed) {
-      if (d.type.contains(typePart) && d.path.isNotEmpty) return d;
-    }
-    return null;
+  // হোমে ডিফল্ট প্রোফাইলের নিজের ছবিই দেখাবে — অন্য
+  // প্রোফাইলে ছবি বদলালে এখানে বদলাবে না।
+  String? _defaultPhotoPath() {
+    final path = widget.controller.defaultProfile.photoPath;
+    return path.isEmpty ? null : path;
   }
 
   Future<void> _openPdf(Circular circular) async {
@@ -838,12 +838,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ListenableBuilder(
                           listenable: widget.controller,
                           builder: (context, _) {
-                            final photo = _docOf('ছবি');
+                            final photo = _defaultPhotoPath();
                             return CircleAvatar(
                               radius: 30,
                               backgroundColor: Colors.white24,
                               backgroundImage: photo != null
-                                  ? FileImage(File(photo.path))
+                                  ? FileImage(File(photo))
                                   : null,
                               child: photo == null
                                   ? const Icon(Icons.person,

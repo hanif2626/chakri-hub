@@ -53,6 +53,7 @@ class AppController extends ChangeNotifier {
     savedCirculars = await store.loadSavedCirculars();
     payments = await store.loadPayments();
     documents = await store.loadDocuments();
+    await _migrateLegacyPhotoSignature();
     manualApplications = await store.loadManualApplications();
     circularNotifications = await store.circularNotificationsEnabled();
     circulars = await store.loadCircularsCache();
@@ -196,12 +197,38 @@ class AppController extends ChangeNotifier {
     await saveProfiles();
   }
 
-  Future<void> addProfile() async {
-    profiles.add(ApplicantProfile(
+  /// পুরনো সংস্করণে ছবি/স্বাক্ষর ছিল global ডকুমেন্ট তালিকায়, সব
+  /// প্রোফাইলে একইটা দেখাত। কোনো প্রোফাইলের নিজের ছবি/স্বাক্ষর
+  /// সেভ না থাকলে পুরনো সর্বশেষ ছবি/স্বাক্ষর শুধু ডিফল্ট
+  /// প্রোফাইলে বসিয়ে দিই — অন্য প্রোফাইলে যাবে না।
+  Future<void> _migrateLegacyPhotoSignature() async {
+    if (profiles.isEmpty) return;
+    if (profiles.any(
+        (p) => p.photoPath.isNotEmpty || p.signaturePath.isNotEmpty)) {
+      return;
+    }
+    String? photo;
+    String? sign;
+    for (final d in documents.reversed) {
+      if (d.path.isEmpty) continue;
+      if (photo == null && d.type.contains('ছবি')) photo = d.path;
+      if (sign == null && d.type.contains('স্বাক্ষর')) sign = d.path;
+    }
+    if (photo == null && sign == null) return;
+    final target = defaultProfile;
+    if (photo != null) target.photoPath = photo;
+    if (sign != null) target.signaturePath = sign;
+    await store.saveProfiles(profiles);
+  }
+
+  Future<ApplicantProfile> addProfile() async {
+    final profile = ApplicantProfile(
       id: 'p${DateTime.now().millisecondsSinceEpoch}',
       profileName: 'প্রোফাইল ${profiles.length + 1}',
-    ));
+    );
+    profiles.add(profile);
     await saveProfiles();
+    return profile;
   }
 
   Future<void> deleteProfile(String id) async {
@@ -352,8 +379,22 @@ class AppController extends ChangeNotifier {
         if (d.path.contains('nid_') && await f.exists()) await f.delete();
       } catch (_) {}
     }
+    final removedPaths =
+        documents.where((d) => d.id == id).map((d) => d.path).toSet();
     documents = documents.where((d) => d.id != id).toList();
     await store.saveDocuments(documents);
+    var changed = false;
+    for (final p in profiles) {
+      if (removedPaths.contains(p.photoPath)) {
+        p.photoPath = '';
+        changed = true;
+      }
+      if (removedPaths.contains(p.signaturePath)) {
+        p.signaturePath = '';
+        changed = true;
+      }
+    }
+    if (changed) await store.saveProfiles(profiles);
     notifyListeners();
   }
 }

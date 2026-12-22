@@ -156,10 +156,38 @@ class BackupService {
           type: m['type']?.toString() ?? 'অন্যান্য',
           name: m['name']?.toString() ?? '',
           path: path,
+          profileId: m['profileId']?.toString() ?? '',
         ));
       }
     }
     await store.saveDocuments(docs);
+
+    // প্রোফাইলের ছবি/স্বাক্ষরের পুরনো পথ এই ফোনে নাও থাকতে পারে —
+    // ফিরিয়ে আনা ডকুমেন্টের নতুন পথে মিলিয়ে দিই, প্রোফাইল
+    // অনুযায়ীই (অন্য প্রোফাইলের ছবি বসবে না)।
+    var profilesChanged = false;
+    for (final profile in mergedProfiles) {
+      for (final d in docs) {
+        final isPhoto = d.type.contains('ছবি');
+        final isSign = d.type.contains('স্বাক্ষর');
+        if (!isPhoto && !isSign) continue;
+        final sameProfile =
+            d.profileId.isEmpty || d.profileId == profile.id;
+        if (!sameProfile) continue;
+        final current = isSign ? profile.signaturePath : profile.photoPath;
+        final sameFile = current.isNotEmpty &&
+            current.split('/').last == d.path.split('/').last;
+        if ((current.isEmpty && d.profileId == profile.id) || sameFile) {
+          if (isSign) {
+            profile.signaturePath = d.path;
+          } else {
+            profile.photoPath = d.path;
+          }
+          profilesChanged = true;
+        }
+      }
+    }
+    if (profilesChanged) await store.saveProfiles(mergedProfiles);
 
     return (
       applications: applied.length + manual.length,
