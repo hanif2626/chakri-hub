@@ -84,7 +84,7 @@ void main() {
     expect(UpdateService.normalizeVersionCode(2108), 108);
     expect(UpdateService.normalizeVersionCode(108), 108);
     expect(UpdateService.normalizeVersionCode(0), 0);
-    expect(UpdateService.currentRelease(2108), 108);
+    expect(UpdateService.currentRelease(2000 + appRelease), appRelease);
     expect(UpdateService.currentRelease(0), appRelease);
   });
 
