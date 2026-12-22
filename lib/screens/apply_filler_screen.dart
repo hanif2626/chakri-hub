@@ -64,6 +64,25 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   bool _formReady = false;
   bool _isPreview = false;
   bool _barHidden = false;
+
+  // ফর্ম পূরণে কোন প্রোফাইল যাবে: শুরুতে ডিফল্ট প্রোফাইলই থাকে,
+  // expand বাটনে বাকি প্রোফাইলগুলো দেখিয়ে এখান থেকে বাছা যাবে।
+  // এখানে বাছলে শুধু এই ফর্মের পূরণ বদলায়, অ্যাপের ডিফল্ট
+  // প্রোফাইল বদলায় না।
+  String? _selectedProfileId;
+  bool _profilesExpanded = false;
+
+  List<ApplicantProfile> get _profiles => widget.controller.profiles.isNotEmpty
+      ? widget.controller.profiles
+      : [widget.controller.defaultProfile];
+
+  ApplicantProfile get _selectedProfile {
+    for (final p in _profiles) {
+      if (p.id == _selectedProfileId) return p;
+    }
+    return widget.controller.defaultProfile;
+  }
+
   int _filled = 0;
   int _total = 0;
   List<String> _unresolved = [];
@@ -452,11 +471,12 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     } catch (_) {}
   }
 
-  /// আবেদনে ডিফল্ট প্রোফাইলের নিজের ছবি/স্বাক্ষরই যাবে — অন্য
-  /// প্রোফাইলের ছবি ভুল করে যাবে না। পুরনো global ডকুমেন্ট
-  /// (profileId খালি) শুধু ডিফল্ট প্রোফাইলের ছবি সেভ না থাকলে।
+  /// আবেদনে বাছা প্রোফাইলের (না বাছলে ডিফল্টের) নিজের
+  /// ছবি/স্বাক্ষরই যাবে — অন্য প্রোফাইলের ছবি ভুল করে যাবে না।
+  /// পুরনো global ডকুমেন্ট (profileId খালি) শুধু ওই প্রোফাইলের
+  /// ছবি সেভ না থাকলে।
   List<DocumentEntry> _savedDocs() {
-    final profile = widget.controller.defaultProfile;
+    final profile = _selectedProfile;
     final out = <DocumentEntry>[];
     if (profile.photoPath.isNotEmpty) {
       out.add(DocumentEntry(
@@ -564,7 +584,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
       _filled = 0;
       _unresolved = [];
     });
-    final script = buildFillerScript(widget.controller.defaultProfile);
+    final script = buildFillerScript(_selectedProfile);
     await _web.runJavaScript(script);
   }
 
@@ -646,6 +666,147 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
     });
     _startPayPolling();
     await _sendSmsOrOpen('$_payKeyword YES $pin');
+  }
+
+  /// পূরণের বারের প্রোফাইল বাছাই: ডিফল্ট প্রোফাইলটাই আগে থেকে
+  /// বাছা থাকে, expand বাটন চাপলে বাকি প্রোফাইলগুলো তালিকায়
+  /// আসে — যেটা বাছা হবে ফর্ম ওই প্রোফাইল দিয়েই ভরবে।
+  Widget _profileSelector(ThemeData theme) {
+    final selected = _selectedProfile;
+    String titleOf(ApplicantProfile p) =>
+        p.profileName.trim().isNotEmpty ? p.profileName.trim() : 'প্রোফাইল';
+    String subtitleOf(ApplicantProfile p) => [
+          if (p.get('nameEn').isNotEmpty) p.get('nameEn'),
+          if (p.get('mobile').isNotEmpty) p.get('mobile'),
+        ].join(' · ');
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () =>
+              setState(() => _profilesExpanded = !_profilesExpanded),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.person_outline, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'প্রোফাইল: ${titleOf(selected)}'
+                        '${selected.isDefault ? ' (ডিফল্ট)' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      if (subtitleOf(selected).isNotEmpty)
+                        Text(
+                          subtitleOf(selected),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  _profilesExpanded ? 'বন্ধ করুন' : 'সব প্রোফাইল',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Icon(
+                  _profilesExpanded
+                      ? Icons.expand_less
+                      : Icons.expand_more,
+                  color: theme.colorScheme.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_profilesExpanded) ...[
+          const SizedBox(height: 6),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 200),
+            decoration: BoxDecoration(
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final p in _profiles)
+                  ListTile(
+                    dense: true,
+                    selected: p.id == selected.id,
+                    leading: Icon(
+                      p.id == selected.id
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: p.id == selected.id
+                          ? theme.colorScheme.primary
+                          : null,
+                    ),
+                    title: Text(
+                      '${titleOf(p)}${p.isDefault ? ' (ডিফল্ট)' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: subtitleOf(p).isEmpty
+                        ? null
+                        : Text(
+                            subtitleOf(p),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    trailing: p.id == selected.id
+                        ? const Icon(Icons.check_circle, color: Colors.green)
+                        : null,
+                    onTap: _filling
+                        ? null
+                        : () => setState(() {
+                              _selectedProfileId = p.id;
+                              _profilesExpanded = false;
+                              // অন্য প্রোফাইল বাছলে আগের পূরণের
+                              // হিসাব এই প্রোফাইলের নয় — নতুন
+                              // করে পূরণের বাটন দেখাই।
+                              _done = false;
+                              _unresolved = [];
+                            }),
+                  ),
+                if (_profiles.length <= 1)
+                  const ListTile(
+                    dense: true,
+                    title: Text('আর কোনো প্রোফাইল নেই'),
+                    subtitle: Text(
+                        'প্রোফাইল ট্যাব থেকে নতুন প্রোফাইল যোগ করা যাবে।'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'এখানে বাছলে শুধু এই ফর্মেই ওই প্রোফাইল দিয়ে পূরণ হবে, '
+            'ডিফল্ট প্রোফাইল বদলাবে না।',
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ],
+    );
   }
 
   Widget _paymentCard(ThemeData theme) {
@@ -934,6 +1095,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    _profileSelector(theme),
                     const SizedBox(height: 10),
                     if (_formReady)
                       FilledButton.icon(
