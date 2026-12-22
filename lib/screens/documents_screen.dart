@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../app_controller.dart';
 import '../models/models.dart';
-import '../services/nid_ocr_service.dart';
 
 class DocumentsScreen extends StatefulWidget {
   final AppController controller;
@@ -16,8 +15,6 @@ class DocumentsScreen extends StatefulWidget {
 }
 
 class _DocumentsScreenState extends State<DocumentsScreen> {
-  bool _scanning = false;
-
   AppController get controller => widget.controller;
 
   Future<void> _addDocument(BuildContext context) async {
@@ -48,7 +45,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
     if (result == null) return;
     if (result == 'NID') {
-      await _scanNid();
+      await _addNid();
       return;
     }
     final picked = await FilePicker.platform.pickFiles();
@@ -76,10 +73,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  /// NID কার্ডের ছবি বেছে ফোনের ভেতরেই scan করা হয় — ছবি বা তথ্য
-  /// কোনো সার্ভারে যায় না। ছবির কপি অ্যাপের নিজের private জায়গায়
-  /// থাকে, backup ফাইলেও NID ছবি যায় না।
-  Future<void> _scanNid({String? existingPath}) async {
+  /// NID কার্ডের ছবি বেছে অ্যাপের private জায়গায় রাখা হয়, তারপর
+  /// কার্ড দেখে তথ্য হাতে প্রোফাইলে বসানোর পর্দা খোলে। Scan নেই —
+  /// ML Kit বাদ দেওয়ায় APK প্রায় 12 MB ছোট। ছবি কোনো সার্ভারে
+  /// যায় না, backup ফাইলেও NID ছবি যায় না।
+  Future<void> _addNid({String? existingPath}) async {
     String? path = existingPath;
     String name = 'NID কার্ড';
     if (path == null) {
@@ -105,17 +103,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
     if (!mounted || path == null) return;
     final imagePath = path;
-    setState(() => _scanning = true);
-    Map<String, String> scanned = {};
-    String? error;
-    try {
-      scanned = await NidOcrService.scanImage(imagePath);
-    } catch (e) {
-      error = 'ছবি পড়া যায়নি। পরিষ্কার, সোজা ছবি দিয়ে আবার চেষ্টা করুন।';
-    }
-    if (!mounted) return;
-    setState(() => _scanning = false);
-
     // ডকুমেন্ট হিসেবে রাখি (আগে থেকে থাকলে নতুন করে যোগ নয়)।
     final already = controller.documents.any((d) => d.path == imagePath);
     if (!already) {
@@ -127,18 +114,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ));
     }
     if (!mounted) return;
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), behavior: SnackBarBehavior.floating),
-      );
-      return;
-    }
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => NidReviewScreen(
           controller: controller,
           imagePath: imagePath,
-          scanned: scanned,
         ),
       ),
     );
@@ -166,7 +146,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'NID কার্ড থেকে প্রোফাইল ভরুন',
+                              'NID কার্ড রাখুন',
                               style: TextStyle(
                                   fontSize: 16, fontWeight: FontWeight.bold),
                             ),
@@ -175,25 +155,16 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'NID কার্ডের ছবি দিলে নাম (ইংরেজি), জন্মতারিখ আর NID নম্বর '
-                        'নিজে থেকে পড়ে প্রোফাইলে বসানোর জন্য দেখাবে। '
-                        'Scan ফোনের ভেতরেই হয় — ছবি বা তথ্য কোনো সার্ভারে যায় না। '
-                        'বাংলা নাম/পিতা/মাতার নাম পরের পর্দায় নিজে লিখে নিতে হবে।',
+                        'NID কার্ডের ছবি অ্যাপের private জায়গায় থাকবে। '
+                        'ছবি বাছার পর কার্ড দেখে নাম, জন্মতারিখ আর NID নম্বর '
+                        'নিজে লিখে প্রোফাইলে বসাতে হবে — ছবি বা তথ্য কোনো '
+                        'সার্ভারে যায় না।',
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: _scanning ? null : () => _scanNid(),
-                        icon: _scanning
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.document_scanner_outlined),
-                        label: Text(_scanning
-                            ? 'ছবি পড়া হচ্ছে…'
-                            : 'NID কার্ডের ছবি বাছুন'),
+                        onPressed: () => _addNid(),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: const Text('NID কার্ডের ছবি বাছুন'),
                       ),
                     ],
                   ),
@@ -220,11 +191,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         children: [
                           if (doc.type == 'NID' && doc.path.isNotEmpty)
                             IconButton(
-                              icon: const Icon(Icons.document_scanner_outlined),
-                              tooltip: 'আবার scan করে প্রোফাইলে বসান',
-                              onPressed: _scanning
-                                  ? null
-                                  : () => _scanNid(existingPath: doc.path),
+                              icon: const Icon(Icons.edit_outlined),
+                              tooltip: 'কার্ড দেখে তথ্য প্রোফাইলে বসান',
+                              onPressed: () => _addNid(existingPath: doc.path),
                             ),
                           IconButton(
                             icon: const Icon(Icons.delete_outline),
@@ -247,18 +216,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 }
 
-/// Scan-এর ফল যাচাই করে প্রোফাইলে বসানোর পর্দা। ভুল পড়লে এখানেই
-/// ঠিক করা যায়; আগের তথ্যের সঙ্গে না মিললে সেই ঘর নিজে থেকে বসে না,
-/// টিক দিলে তবেই বদলায়।
+/// কার্ডের ছবি দেখে তথ্য হাতে লিখে প্রোফাইলে বসানোর পর্দা।
+/// টিক দেওয়া ঘরগুলোই প্রোফাইলে বসে।
 class NidReviewScreen extends StatefulWidget {
   final AppController controller;
   final String imagePath;
-  final Map<String, String> scanned;
   const NidReviewScreen({
     super.key,
     required this.controller,
     required this.imagePath,
-    required this.scanned,
   });
 
   @override
@@ -283,15 +249,10 @@ class _NidReviewScreenState extends State<NidReviewScreen> {
 
   void _fill() {
     for (final key in _keys) {
-      final scannedValue = widget.scanned[key] ?? '';
-      final current = _profile.get(key);
       _text[key]?.dispose();
-      _text[key] = TextEditingController(
-          text: scannedValue.isNotEmpty ? scannedValue : current);
-      // ফাঁকা ঘরে নিজে থেকে বসবে; আগের তথ্যের সঙ্গে না মিললে
-      // ব্যবহারকারী টিক দিলে তবেই বদলাবে।
-      _apply[key] = scannedValue.isNotEmpty &&
-          (current.isEmpty || current == scannedValue);
+      _text[key] = TextEditingController(text: _profile.get(key));
+      // নিজে লিখলেই টিক বসবে; না লিখলে আগের তথ্যই থাকবে।
+      _apply[key] = false;
     }
   }
 
@@ -337,9 +298,8 @@ class _NidReviewScreenState extends State<NidReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final found = widget.scanned.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('NID থেকে পাওয়া তথ্য')),
+      appBar: AppBar(title: const Text('NID তথ্য প্রোফাইলে বসান')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -348,16 +308,9 @@ class _NidReviewScreenState extends State<NidReviewScreen> {
             child: Image.file(File(widget.imagePath), fit: BoxFit.contain),
           ),
           const SizedBox(height: 12),
-          Text(
-            found > 0
-                ? 'ছবি থেকে $foundটি তথ্য পড়া গেছে। প্রতিটা মিলিয়ে দেখুন — '
-                    'ভুল থাকলে এখানেই ঠিক করুন। টিক দেওয়া ঘরগুলোই প্রোফাইলে বসবে।'
-                : 'ছবি থেকে তথ্য পড়া যায়নি। পরিষ্কার, সোজা, আলোতে তোলা ছবি '
-                    'দিয়ে আবার চেষ্টা করুন, অথবা নিচে নিজে লিখে বসান।',
-          ),
-          const SizedBox(height: 8),
           const Text(
-            'বাংলা নাম/পিতা/মাতার নাম scan-এ আসে না — কার্ড দেখে নিজে লিখুন।',
+            'কার্ডের ছবি দেখে নিচের ঘরগুলো নিজে লিখুন। '
+            'টিক দেওয়া ঘরগুলোই প্রোফাইলে বসবে।',
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
@@ -396,7 +349,8 @@ class _NidReviewScreenState extends State<NidReviewScreen> {
                           ? 'প্রোফাইলে এখন আছে: ${_profile.get(key)}'
                           : null,
                     ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (v) => setState(
+                        () => _apply[key] = v.trim().isNotEmpty),
                   ),
                 ),
               ],
