@@ -344,6 +344,14 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> deleteDocument(String id) async {
+    // অ্যাপের private জায়গায় রাখা কপি (যেমন NID ছবি) মুছে দিই,
+    // যাতে মুছে ফেলার পরও ছবি ফোনে পড়ে না থাকে।
+    for (final d in documents.where((d) => d.id == id)) {
+      try {
+        final f = File(d.path);
+        if (d.path.contains('nid_') && await f.exists()) await f.delete();
+      } catch (_) {}
+    }
     documents = documents.where((d) => d.id != id).toList();
     await store.saveDocuments(documents);
     notifyListeners();

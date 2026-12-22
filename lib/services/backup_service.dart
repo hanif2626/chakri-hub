@@ -31,6 +31,9 @@ class BackupService {
 
     final docItems = <Map<String, dynamic>>[];
     for (final d in docs) {
+      // NID কার্ডের ছবি backup ফাইলে যাবে না — সবচেয়ে সংবেদনশীল
+      // ডকুমেন্ট, ফাইল শেয়ার হয়ে গেলে ক্ষতি। প্রোফাইলের তথ্য যাবে।
+      if (d.type == 'NID') continue;
       final item = d.toJson();
       try {
         final f = File(d.path);
