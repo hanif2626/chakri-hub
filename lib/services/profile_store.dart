@@ -19,6 +19,8 @@ class ProfileStore {
   static const _paymentsKey = 'payments_v1';
   static const _savedCircularsKey = 'saved_circulars_v1';
   static const _manualApplicationsKey = 'manual_applications_v1';
+  static const _autoBackupFrequencyKey = 'auto_backup_frequency_v1';
+  static const _lastAutoBackupAtKey = 'last_auto_backup_at_v1';
 
   /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
   Future<Map<String, Map<String, dynamic>>> loadPayments() async {
@@ -224,5 +226,28 @@ class ProfileStore {
   Future<void> saveBatteryPromptAt(DateTime at) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_batteryPromptAtKey, at.millisecondsSinceEpoch);
+  }
+
+  /// অটো ব্যাকআপের ব্যবধান: off / daily / weekly / monthly।
+  /// ডিফল্ট বন্ধ — ব্যবহারকারী নিজে বেছে চালু করবেন।
+  Future<String> autoBackupFrequency() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_autoBackupFrequencyKey) ?? 'off';
+  }
+
+  Future<void> setAutoBackupFrequency(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_autoBackupFrequencyKey, value);
+  }
+
+  Future<DateTime?> lastAutoBackupAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_lastAutoBackupAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> saveLastAutoBackupAt(DateTime at) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastAutoBackupAtKey, at.millisecondsSinceEpoch);
   }
 }

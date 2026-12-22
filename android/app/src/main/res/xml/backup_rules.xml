@@ -4,4 +4,6 @@
     <include domain="file" path="." />
     <include domain="database" path="." />
     <exclude domain="file" path="cache/" />
+    <!-- অটো ব্যাকআপ ফাইল মূল ডেটারই কপি; cloud quota (25 MB) বাঁচাতে বাদ -->
+    <exclude domain="file" path="app_flutter/auto_backups/" />
 </full-backup-content>

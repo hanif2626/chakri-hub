@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 import 'admit_check_service.dart';
+import 'backup_service.dart';
+import 'profile_store.dart';
 import 'circular_check_service.dart';
 import 'notice_service.dart';
 import 'notification_service.dart';
@@ -10,8 +12,16 @@ import 'notification_service.dart';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
-    if (task != CircularCheckService.taskName) return true;
     WidgetsFlutterBinding.ensureInitialized();
+    if (task == autoBackupTaskName) {
+      try {
+        await BackupService(ProfileStore()).runAutoBackupIfDue();
+        return true;
+      } catch (_) {
+        return false; // backoff দিয়ে আবার চেষ্টা হবে
+      }
+    }
+    if (task != CircularCheckService.taskName) return true;
     var ok = false;
     try {
       await NotificationService.initialize();
@@ -48,4 +58,35 @@ Future<void> registerCircularCheckTask() async {
     backoffPolicy: BackoffPolicy.exponential,
     backoffPolicyDelay: const Duration(minutes: 10),
   );
+}
+
+const autoBackupUniqueName = 'jobhub-auto-backup';
+const autoBackupTaskName = 'auto-backup';
+
+/// বাছা ব্যবধান অনুযায়ী অটো ব্যাকআপের background কাজ নিবন্ধন করে।
+/// বন্ধ থাকলে আগের নিবন্ধন বাতিল হয়। ইন্টারনেট লাগে না — ফাইল
+/// ফোনের ভেতরেই তৈরি হয়, তাই network শর্ত দেওয়া হয়নি।
+/// WorkManager-এর সময় হুবহু নয় (Android নিজে ঠিক করে কখন
+/// চালাবে), তাই অ্যাপ খোলার সময়ও due কিনা যাচাই হয়।
+Future<void> registerAutoBackupTask() async {
+  final freq = AutoBackupFrequency.fromStorage(
+      await ProfileStore().autoBackupFrequency());
+  await Workmanager().initialize(callbackDispatcher);
+  if (freq.interval == null) {
+    await Workmanager().cancelByUniqueName(autoBackupUniqueName);
+    return;
+  }
+  await Workmanager().registerPeriodicTask(
+    autoBackupUniqueName,
+    autoBackupTaskName,
+    frequency: freq.interval!,
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+    backoffPolicy: BackoffPolicy.exponential,
+    backoffPolicyDelay: const Duration(minutes: 30),
+  );
+  // background কাজ কোনো ফোনে দেরি করলে অ্যাপ খোলার সময়ই
+  // ব্যবধান পেরোনো ব্যাকআপটা হয়ে যাবে।
+  try {
+    await BackupService(ProfileStore()).runAutoBackupIfDue();
+  } catch (_) {}
 }

@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 import '../app_controller.dart';
 import '../models/models.dart';
 import '../services/autofill_status_service.dart';
+import '../services/background_tasks.dart';
+import '../services/backup_service.dart';
 import '../services/teletalk_service.dart';
 import '../services/theme_settings.dart';
 import '../services/update_service.dart';
@@ -685,6 +687,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openSettings() async {
     final store = widget.controller.store;
     var notif = await store.circularNotificationsEnabled();
+    var autoFreq = await widget.controller.autoBackupFrequency();
+    var lastAuto = await widget.controller.lastAutoBackupAt();
     if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
@@ -745,6 +749,64 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Chrome-এর জন্য ঐচ্ছিক; অ্যাপের ভেতরের পূরণই মূল পথ'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => AutofillStatusService.openSettings(),
+                ),
+                const SizedBox(height: 8),
+                const Text('অটো ব্যাকআপ',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(
+                  lastAuto == null
+                      ? 'সাইন-ইন লাগবে না — বাছা ব্যবধানে ফোনের ভেতরেই '
+                          'ব্যাকআপ ফাইল তৈরি হবে। এখনো অটো ব্যাকআপ হয়নি।'
+                      : 'সাইন-ইন লাগবে না — ফোনের ভেতরেই তৈরি হয়। '
+                          'শেষ অটো ব্যাকআপ: ${bnDate(lastAuto)}',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final f in AutoBackupFrequency.values)
+                      ChoiceChip(
+                        label: Text(f.label),
+                        selected: autoFreq == f,
+                        onSelected: (_) async {
+                          setSheet(() => autoFreq = f);
+                          try {
+                            await widget.controller
+                                .setAutoBackupFrequency(f);
+                            await registerAutoBackupTask();
+                            lastAuto =
+                                await widget.controller.lastAutoBackupAt();
+                            setSheet(() {});
+                            if (sheetContext.mounted) {
+                              ScaffoldMessenger.of(sheetContext)
+                                  .showSnackBar(SnackBar(
+                                      content: Text(f.interval == null
+                                          ? 'অটো ব্যাকআপ বন্ধ করা হয়েছে'
+                                          : 'অটো ব্যাকআপ চালু: ${f.label} — '
+                                              'প্রথম ব্যাকআপ হয়ে গেছে ✅')));
+                            }
+                          } catch (e) {
+                            if (sheetContext.mounted) {
+                              ScaffoldMessenger.of(sheetContext)
+                                  .showSnackBar(SnackBar(
+                                      content:
+                                          Text('অটো ব্যাকআপ চালু হয়নি: $e')));
+                            }
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'খেয়াল রাখুন: এই ফাইল ফোনের ভেতরে থাকে, তাই ফোন '
+                  'হারালে বা অ্যাপ মুছে ফেললে এটাও যাবে। ফোনের '
+                  'Settings-এ Google backup চালু থাকলে Android নিজে '
+                  'প্রায় প্রতিদিন Google অ্যাকাউন্টে ব্যাকআপ রাখে — '
+                  'সেটার ব্যবধান অ্যাপ থেকে বদলানো যায় না।',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

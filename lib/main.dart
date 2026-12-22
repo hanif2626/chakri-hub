@@ -49,6 +49,8 @@ Future<void> _initServices() async {
         .timeout(const Duration(seconds: 5), onTimeout: () {});
     await registerCircularCheckTask()
         .timeout(const Duration(seconds: 5), onTimeout: () {});
+    await registerAutoBackupTask()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
   } catch (_) {
     // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }

@@ -356,6 +356,25 @@ class AppController extends ChangeNotifier {
   /// ব্যাকআপ ফাইল বানানো (ট্র্যাকার, User ID/Password, প্রোফাইলসহ)।
   Future<File> exportBackup() => BackupService(store).exportToFile();
 
+  Future<AutoBackupFrequency> autoBackupFrequency() async =>
+      AutoBackupFrequency.fromStorage(await store.autoBackupFrequency());
+
+  Future<DateTime?> lastAutoBackupAt() => store.lastAutoBackupAt();
+
+  Future<File?> latestAutoBackup() =>
+      BackupService(store).latestAutoBackup();
+
+  /// অটো ব্যাকআপের ব্যবধান বদলানো। চালু করলেই প্রথম ব্যাকআপটা
+  /// সাথে সাথে নেওয়া হয়, যাতে ব্যবহারকারী দেখতে পান কাজ হচ্ছে।
+  Future<File?> setAutoBackupFrequency(AutoBackupFrequency freq) async {
+    await store.setAutoBackupFrequency(freq.storageValue);
+    File? first;
+    if (freq.interval != null) {
+      first = await BackupService(store).createAutoBackup();
+    }
+    return first;
+  }
+
   /// ব্যাকআপ ফাইল থেকে ফেরত আনা (additive — বিদ্যমান ডেটা মুছে না)।
   Future<({int applications, int profiles})> importBackup(
       File file) async {

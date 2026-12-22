@@ -15,13 +15,44 @@ import 'profile_store.dart';
 /// ২) এই ফাইল এক্সপোর্ট/ইমপোর্ট — ব্যবহারকারী নিজে ফাইলটা রেখে দিলে
 ///    যেকোনো ফোনে ফেরত আনা যায়। ফাইলে User ID/Password থাকে, তাই
 ///    শেয়ার করার আগে সতর্কবার্তা দেখানো হয়।
+/// অটো ব্যাকআপ কতদিন পরপর হবে — ব্যবহারকারী সেটিংসে বাছেন।
+/// সাইন-ইন বা সার্ভার লাগে না: ফাইলটা ফোনের ভেতরেই (অ্যাপের
+/// private ফোল্ডারে) তৈরি হয়। ফোন হারালে এই ফাইলও যাবে, তাই
+/// ফোন-হারানো সুরক্ষার জন্য Android-এর Google backup (ফোনের
+/// Google অ্যাকাউন্টে, অ্যাপে আলাদা সাইন-ইন নয়) অথবা মাঝে মাঝে
+/// ব্যাকআপ ফাইল Drive-এ শেয়ার করে রাখা দরকার।
+enum AutoBackupFrequency {
+  off('off', 'বন্ধ', null),
+  daily('daily', 'প্রতিদিন', Duration(days: 1)),
+  weekly('weekly', 'সাপ্তাহিক', Duration(days: 7)),
+  monthly('monthly', 'মাসিক', Duration(days: 30));
+
+  const AutoBackupFrequency(this.storageValue, this.label, this.interval);
+  final String storageValue;
+  final String label;
+  final Duration? interval;
+
+  static AutoBackupFrequency fromStorage(String? value) =>
+      AutoBackupFrequency.values.firstWhere(
+        (f) => f.storageValue == value,
+        orElse: () => AutoBackupFrequency.off,
+      );
+
+  /// শেষ অটো ব্যাকআপের পর ব্যবধান পেরিয়েছে কিনা।
+  bool isDue(DateTime? last, DateTime now) {
+    if (interval == null) return false;
+    if (last == null) return true;
+    return !now.isBefore(last.add(interval!));
+  }
+}
+
 class BackupService {
   final ProfileStore store;
   BackupService(this.store);
 
   static const _magic = 'jobhub-backup-v1';
 
-  Future<File> exportToFile() async {
+  Future<Map<String, dynamic>> buildBackupData() async {
     final profiles = await store.loadProfiles();
     final applied = await store.loadApplied();
     final saved = await store.loadSavedCirculars();
@@ -55,6 +86,11 @@ class BackupService {
       'manualApplications': manual,
       'documents': docItems,
     };
+    return data;
+  }
+
+  Future<File> exportToFile() async {
+    final data = await buildBackupData();
     final dir = await getTemporaryDirectory();
     final stamp = DateTime.now()
         .toIso8601String()
@@ -63,6 +99,66 @@ class BackupService {
     final file = File('${dir.path}/jobhub-backup-$stamp.json');
     await file.writeAsString(jsonEncode(data));
     return file;
+  }
+
+  static const autoBackupDirName = 'auto_backups';
+  static const _keepAutoBackups = 5;
+
+  Future<Directory> _autoBackupDir() async {
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory('${base.path}/$autoBackupDirName');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  /// schedule অনুযায়ী অটো ব্যাকআপ ফাইল বানায় (সর্বশেষ ৫টা রাখে,
+  /// পুরনোগুলো মুছে দেয়)। NID ছবি এতেও যাবে না — export-এর
+  /// একই নিয়ম, কারণ buildBackupData-ই ব্যবহার হয়।
+  Future<File> createAutoBackup() async {
+    final data = await buildBackupData();
+    final dir = await _autoBackupDir();
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final stamp = '${now.year}${two(now.month)}${two(now.day)}'
+        '-${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    final file = File('${dir.path}/jobhub-auto-backup-$stamp.json');
+    await file.writeAsString(jsonEncode(data));
+    await store.saveLastAutoBackupAt(now);
+    final files = await autoBackupFiles();
+    for (final old in files.skip(_keepAutoBackups)) {
+      try {
+        await old.delete();
+      } catch (_) {}
+    }
+    return file;
+  }
+
+  /// অটো ব্যাকআপ ফাইলগুলো, নতুনটা আগে।
+  Future<List<File>> autoBackupFiles() async {
+    final dir = await _autoBackupDir();
+    final files = <File>[];
+    await for (final e in dir.list()) {
+      if (e is File && e.path.endsWith('.json')) files.add(e);
+    }
+    files.sort((a, b) => b.path.compareTo(a.path));
+    return files;
+  }
+
+  Future<File?> latestAutoBackup() async {
+    final files = await autoBackupFiles();
+    return files.isEmpty ? null : files.first;
+  }
+
+  /// ব্যবধান পেরিয়ে থাকলে অটো ব্যাকআপ নেয়; না হলে null।
+  /// অ্যাপ খোলার সময় ও background task — দুই জায়গা থেকেই ডাকা হয়,
+  /// যাতে background কাজ কোনো ফোনে আটকে থাকলেও ব্যাকআপ মিস না হয়।
+  Future<File?> runAutoBackupIfDue() async {
+    final freq =
+        AutoBackupFrequency.fromStorage(await store.autoBackupFrequency());
+    if (!freq.isDue(await store.lastAutoBackupAt(), DateTime.now())) {
+      return null;
+    }
+    return createAutoBackup();
   }
 
   /// ব্যাকআপ ফাইল থেকে ডেটা ফেরত আনা। বিদ্যমান ডেটা মুছে না —

@@ -5,6 +5,7 @@
         <include domain="file" path="." />
         <include domain="database" path="." />
         <exclude domain="file" path="cache/" />
+        <exclude domain="file" path="app_flutter/auto_backups/" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
