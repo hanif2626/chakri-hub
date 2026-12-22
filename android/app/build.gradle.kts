@@ -58,6 +58,10 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             // CI provides KEYSTORE_PATH/STORE_PASSWORD/ALIAS/KEY_PASSWORD secrets.
             // Local builds without them fall back to debug signing.
             signingConfig = if (System.getenv("STORE_PASSWORD") != null) {
