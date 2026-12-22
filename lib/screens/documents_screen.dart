@@ -89,12 +89,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         path = file.path;
       }
     }
-    if (!mounted) return;
+    if (!mounted || path == null) return;
+    final imagePath = path;
     setState(() => _scanning = true);
     Map<String, String> scanned = {};
     String? error;
     try {
-      scanned = await NidOcrService.scanImage(path);
+      scanned = await NidOcrService.scanImage(imagePath);
     } catch (e) {
       error = 'ছবি পড়া যায়নি। পরিষ্কার, সোজা ছবি দিয়ে আবার চেষ্টা করুন।';
     }
@@ -102,13 +103,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     setState(() => _scanning = false);
 
     // ডকুমেন্ট হিসেবে রাখি (আগে থেকে থাকলে নতুন করে যোগ নয়)।
-    final already = controller.documents.any((d) => d.path == path);
+    final already = controller.documents.any((d) => d.path == imagePath);
     if (!already) {
       await controller.addDocument(DocumentEntry(
         id: 'doc${DateTime.now().millisecondsSinceEpoch}',
         type: 'NID',
         name: name,
-        path: path,
+        path: imagePath,
       ));
     }
     if (!mounted) return;
@@ -122,7 +123,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       MaterialPageRoute(
         builder: (_) => NidReviewScreen(
           controller: controller,
-          imagePath: path!,
+          imagePath: imagePath,
           scanned: scanned,
         ),
       ),
