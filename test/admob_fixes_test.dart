@@ -32,6 +32,10 @@ void main() {
     ));
     expect(find.text('সরকারি অ্যাপ নয়'), findsOneWidget);
     expect(find.textContaining('Teletalk AllJobs'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.textContaining('এটি Job Hub-এর সহায়তা সেবা'),
+      120,
+    );
     expect(
       find.textContaining('এটি Job Hub-এর সহায়তা সেবা'),
       findsOneWidget,

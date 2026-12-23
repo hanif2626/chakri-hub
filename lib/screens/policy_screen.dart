@@ -117,18 +117,6 @@ class _PolicyScreenState extends State<PolicyScreen> {
                         ),
                       ),
                     ),
-                  if (_declined && !widget.readOnly)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'সম্মতি ছাড়া অ্যাপ ব্যবহার করা যাবে না। '
-                        'নীতিগুলো মেনে নিলে নিচে টিক দিয়ে শুরু করুন।',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -138,6 +126,18 @@ class _PolicyScreenState extends State<PolicyScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (_declined)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          'সম্মতি ছাড়া অ্যাপ ব্যবহার করা যাবে না। '
+                          'নীতিগুলো মেনে নিলে নিচে টিক দিয়ে শুরু করুন।',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
