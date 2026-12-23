@@ -7,6 +7,7 @@ import '../app_controller.dart';
 import 'crop_screen.dart';
 import '../data/upazilas.dart';
 import '../models/models.dart';
+import 'policy_screen.dart';
 
 const teletalkGreen = Color(0xFF009444);
 
@@ -82,6 +83,20 @@ class ProfileListScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.policy_outlined),
+                title: const Text('নীতি ও শর্তাবলি'),
+                subtitle: const Text('সরকারি অ্যাপ নয় — সব নীতি আবার পড়ুন'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PolicyScreen(readOnly: true),
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               // নতুন প্রোফাইল বানিয়েই সরাসরি সেটার সম্পাদনা পর্দা

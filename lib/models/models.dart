@@ -481,7 +481,6 @@ class Circular {
   final String orgNameBn;
   final DateTime? deadline;
   final List<Designation> designations;
-  final bool isSample;
 
   const Circular({
     required this.id,
@@ -489,19 +488,26 @@ class Circular {
     required this.orgNameBn,
     this.deadline,
     required this.designations,
-    this.isSample = false,
   });
 
   String get org => orgNameBn.isNotEmpty ? orgNameBn : orgName;
   int get totalVacancy =>
       designations.fold(0, (s, d) => s + (d.vacancy ?? 0));
-  int? get daysLeft =>
-      deadline == null ? null : deadline!.difference(DateTime.now()).inDays;
+  /// শেষ তারিখ পর্যন্ত বাকি দিন (তারিখ ধরে হিসাব, অফলাইনেও চলবে)।
+  /// ০ = আজই শেষ দিন, ঋণাত্মক = মেয়াদ শেষ।
+  int? get daysLeft {
+    if (deadline == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dl = DateTime(deadline!.year, deadline!.month, deadline!.day);
+    return dl.difference(today).inDays;
+  }
+
+  bool get isExpired => (daysLeft ?? 0) < 0;
 
   Map<String, dynamic> toJson() => {
         'id': id, 'org': orgName, 'orgBn': orgNameBn,
         'dl': deadline?.toIso8601String(),
-        'sample': isSample,
         'des': designations.map((d) => d.toJson()).toList(),
       };
 
@@ -510,7 +516,6 @@ class Circular {
         orgName: j['org']?.toString() ?? '',
         orgNameBn: j['orgBn']?.toString() ?? '',
         deadline: DateTime.tryParse(j['dl']?.toString() ?? ''),
-        isSample: j['sample'] as bool? ?? false,
         designations: ((j['des'] as List?) ?? const [])
             .map((e) => Designation.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),

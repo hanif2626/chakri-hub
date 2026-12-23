@@ -284,6 +284,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          const Text(
+            'এটি Job Hub-এর সহায়তা সেবা; সরকারি ফি Teletalk-এর '
+            'মাধ্যমে জমা হয়।',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
           const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

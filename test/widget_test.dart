@@ -12,7 +12,8 @@ import 'package:jobhub/services/pdf_share.dart';
 
 void main() {
   testWidgets('app starts and shows title', (tester) async {
-    SharedPreferences.setMockInitialValues({'setup_done_v1': true});
+    SharedPreferences.setMockInitialValues(
+        {'setup_done_v1': true, 'policy_accepted_version_v1': 1});
     await tester.pumpWidget(const JobHubApp());
     // নেটওয়ার্ক টাইমআউট/রিট্রাই টাইমারগুলো শেষ হতে দিই (টেস্টে HTTP 400 ফেরত আসে)
     for (var i = 0; i < 6; i++) {

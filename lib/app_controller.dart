@@ -19,6 +19,8 @@ class AppController extends ChangeNotifier {
   List<ApplicantProfile> profiles = [];
   List<Circular> circulars = [];
   String? circularsNote;
+  bool circularsOffline = false;
+  DateTime? circularsCacheAt;
   bool circularsLoading = true;
   Set<String> applied = {};
   Set<String> savedCirculars = {};
@@ -56,7 +58,10 @@ class AppController extends ChangeNotifier {
     await _migrateLegacyPhotoSignature();
     manualApplications = await store.loadManualApplications();
     circularNotifications = await store.circularNotificationsEnabled();
-    circulars = await store.loadCircularsCache();
+    circulars = (await store.loadCircularsCache())
+        .where((c) => !c.isExpired)
+        .toList();
+    circularsCacheAt = await store.circularsCacheAt();
     loaded = true;
     notifyListeners();
     unawaited(_applyFeeSuccess());
@@ -126,6 +131,8 @@ class AppController extends ChangeNotifier {
       final result = await teletalk.loadCirculars();
       circulars = result.circulars;
       circularsNote = result.note;
+      circularsOffline = result.offline;
+      circularsCacheAt = result.cacheAt;
       circularsLoading = false;
       notifyListeners();
       unawaited(_backfillCircularSnapshots());

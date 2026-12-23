@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../data/sample_data.dart';
 import '../models/models.dart';
 import 'profile_store.dart';
 
 /// Teletalk AllJobs (alljobs.teletalk.com.bd) থেকে চলমান সরকারি চাকরির
 /// সার্কুলার আনে — My Manager-এর teletalk_source থেকে নেওয়া পদ্ধতি।
-/// নেটওয়ার্ক ব্যর্থ হলে ক্যাশ, ক্যাশ না থাকলে নমুনা ডেটা দেখায়।
+/// নেটওয়ার্ক ব্যর্থ হলে cache করা আসল সার্কুলার দেখায়;
+/// cache-ও না থাকলে খালি তালিকা (UI "No internet" দেখাবে)।
+/// নমুনা/বানানো সার্কুলার কখনো দেখানো হয় না।
 class TeletalkService {
   static const _site = 'https://alljobs.teletalk.com.bd';
   static const _api = '$_site/api/v1/published-jobs/search';
@@ -46,8 +47,8 @@ class TeletalkService {
   }
 
   /// শুধু লাইভ সার্ভার থেকে সার্কুলার আনে; ব্যর্থ হলে null।
-  /// background নোটিফিকেশন চেকে এটাই ব্যবহৃত হয় — ক্যাশ বা নমুনা
-  /// ডেটা থেকে কখনো নোটিফিকেশন আসবে না।
+  /// background নোটিফিকেশন চেকে এটাই ব্যবহৃত হয় — cache ডেটা
+  /// থেকে কখনো নোটিফিকেশন আসবে না।
   Future<List<Circular>?> fetchLiveCirculars() async {
     try {
       final circulars = await _fetchAll();
@@ -77,28 +78,56 @@ class TeletalkService {
     }
   }
 
-  /// সার্কুলার আনে। ফেরত: (তালিকা, নোট) — নোট থাকলে UI-তে ছোট করে দেখায়।
-  Future<({List<Circular> circulars, String? note})> loadCirculars() async {
+  /// সার্কুলার আনে। offline=true হলে তালিকাটা cache থেকে এসেছে
+  /// (cacheAt = শেষ update-এর সময়); cache-ও না থাকলে তালিকা খালি।
+  Future<
+      ({
+        List<Circular> circulars,
+        String? note,
+        bool offline,
+        DateTime? cacheAt
+      })> loadCirculars() async {
     try {
       final circulars = await _fetchAll();
       if (circulars.isNotEmpty) {
         await _store.saveCircularsCache(circulars);
-        return (circulars: circulars, note: null);
+        return (
+          circulars: circulars,
+          note: null,
+          offline: false,
+          cacheAt: DateTime.now(),
+        );
       }
       throw Exception('empty');
     } catch (_) {
-      final cached = await _store.loadCircularsCache();
+      // মেয়াদ পেরিয়ে যাওয়া cache সার্কুলার অফলাইনেও দেখানো হবে না —
+      // save করা শেষ তারিখ দিয়েই হিসাব হয়, ইন্টারনেট লাগে না।
+      final cached = (await _store.loadCircularsCache())
+          .where((c) => !c.isExpired)
+          .toList();
+      final cacheAt = await _store.circularsCacheAt();
       if (cached.isNotEmpty) {
         return (
           circulars: cached,
-          note: 'ইন্টারনেট পাওয়া যাচ্ছে না — সেভ করা সার্কুলার দেখানো হচ্ছে',
+          note: 'ইন্টারনেট নেই — শেষ update: ${_fmtDateTime(cacheAt)}',
+          offline: true,
+          cacheAt: cacheAt,
         );
       }
       return (
-        circulars: sampleCirculars,
-        note: 'ইন্টারনেট পাওয়া যাচ্ছে না — নমুনা সার্কুলার দেখানো হচ্ছে',
+        circulars: const <Circular>[],
+        note: null,
+        offline: true,
+        cacheAt: cacheAt,
       );
     }
+  }
+
+  static String _fmtDateTime(DateTime? d) {
+    if (d == null) return 'জানা নেই';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} '
+        '${two(d.hour)}:${two(d.minute)}';
   }
 
   // সার্ভার limit=100 চাইলেও পেজে ২০টি করে দেয়, তাই API-র count
@@ -460,7 +489,6 @@ class TeletalkService {
           orgNameBn: c.orgNameBn,
           deadline: c.deadline,
           designations: matched,
-          isSample: c.isSample,
         ));
       }
     }

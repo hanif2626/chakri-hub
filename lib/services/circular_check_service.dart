@@ -87,7 +87,7 @@ class CircularCheckService {
   }
 
   /// লাইভ সার্ভার থেকে এনে চেক করে। নেটওয়ার্ক ব্যর্থ হলে কিছুই হয় না
-  /// (ক্যাশ/নমুনা ডেটা থেকে নোটিফিকেশন আসে না)।
+  /// (cache ডেটা থেকে নোটিফিকেশন আসে না)।
   Future<List<NewCircularHit>> checkNow({required bool notify}) async {
     final store = ProfileStore();
     final live = await TeletalkService(store).fetchLiveCirculars();

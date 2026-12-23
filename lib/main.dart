@@ -12,6 +12,7 @@ import 'screens/apply_filler_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/policy_screen.dart';
 import 'screens/pdf_screen.dart';
 import 'screens/profile_screens.dart';
 import 'screens/tracker_screen.dart';
@@ -130,6 +131,7 @@ class _RootScreenState extends State<RootScreen> {
   UpdateInfo? _update;
   bool _updateChecked = false;
   bool _setupDone = true;
+  bool _policyAccepted = true;
   int _index = 0;
 
   @override
@@ -256,6 +258,8 @@ class _RootScreenState extends State<RootScreen> {
           .timeout(const Duration(seconds: 6), onTimeout: () => null);
       await _controller.load();
       _setupDone = await _controller.store.isSetupDone();
+      _policyAccepted =
+          await _controller.store.acceptedPolicyVersion() >= policyVersion;
       _update = await updateFuture;
     } catch (_) {
       _update = null;
@@ -330,6 +334,16 @@ class _RootScreenState extends State<RootScreen> {
             ],
           ),
         ),
+      );
+    }
+
+    // প্রথমবার: নীতি পড়ে সম্মতি না দিলে অ্যাপের ভেতরে ঢোকা যাবে না।
+    if (!_policyAccepted) {
+      return PolicyScreen(
+        onAccept: () async {
+          await _controller.store.acceptPolicy(policyVersion);
+          if (mounted) setState(() => _policyAccepted = true);
+        },
       );
     }
 

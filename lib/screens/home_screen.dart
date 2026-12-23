@@ -65,7 +65,6 @@ class _AdBannerState extends State<AdBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     if (_loaded && _ad != null) {
       return SizedBox(
         width: _ad!.size.width.toDouble(),
@@ -73,20 +72,8 @@ class _AdBannerState extends State<AdBanner> {
         child: AdWidget(ad: _ad!),
       );
     }
-    return Container(
-      height: 56,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        'বিজ্ঞাপনের জায়গা',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
+    // Ad load না হলে ফাঁকা "বিজ্ঞাপনের জায়গা" box থাকবে না।
+    return const SizedBox.shrink();
   }
 }
 
@@ -361,7 +348,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return const SizedBox.shrink();
     }
     final parts = <String>[
-      if (days != null) days < 0 ? 'সময় শেষ' : 'আর ${bnNum(days)} দিন',
+      if (days != null)
+        days < 0
+            ? 'মেয়াদ শেষ'
+            : days == 0
+                ? 'আজই শেষ দিন'
+                : 'আর ${bnNum(days)} দিন বাকি',
       if (circular.deadline != null)
         'শেষ তারিখ: ${bnDate(circular.deadline)}',
     ];
@@ -856,8 +848,52 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// ইন্টারনেটও নেই, cache করা সার্কুলারও নেই — নমুনা নয়,
+  /// পরিষ্কার No internet পর্দা। Document/Profile/Tracker
+  /// নিচের tab থেকে cache তথ্যে চলতেই থাকবে।
+  Widget _noInternet() {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off,
+                size: 56, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(height: 14),
+            Text('No internet',
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text(
+              'ইন্টারনেট সংযোগ নেই, আর আগের save করা সার্কুলারও নেই। '
+              'নেট চালু করে আবার চেষ্টা করুন। প্রোফাইল, ডকুমেন্ট ও '
+              'ট্র্যাকার ইন্টারনেট ছাড়াই চলবে।',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: widget.controller.refreshCirculars,
+              icon: const Icon(Icons.refresh),
+              label: const Text('আবার চেষ্টা করুন'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // সার্কুলার load/refresh শেষ হলে পর্দা নিজে হালনাগাদ হবে।
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) => _buildHome(context),
+    );
+  }
+
+  Widget _buildHome(BuildContext context) {
     final c = widget.controller;
     final profile = c.defaultProfile;
     final base = _base();
@@ -991,7 +1027,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (c.circularsNote != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    c.circularsNote!,
+                    bnNum(c.circularsNote!),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -1002,7 +1038,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: c.circularsLoading && c.circulars.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : visibleEmpty
-                ? Center(
+                ? (c.circulars.isEmpty && !_searching)
+                    ? _noInternet()
+                    : Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -1090,7 +1128,11 @@ class _HomeScreenState extends State<HomeScreen> {
           // শেষ হলেই ListenableBuilder আবার যাচাই করে।
           ListenableBuilder(
             listenable: widget.controller,
-            builder: (context, _) => widget.controller.adsEnabled
+            // খালি/loading পর্দায় banner নয়; মালিকের প্রোফাইল
+            // থাকলেও নয় (adsEnabled)।
+            builder: (context, _) => widget.controller.adsEnabled &&
+                    !visibleEmpty &&
+                    !(c.circularsLoading && c.circulars.isEmpty)
                 ? const Padding(
                     padding: EdgeInsets.fromLTRB(12, 6, 12, 10),
                     child: AdBanner(),

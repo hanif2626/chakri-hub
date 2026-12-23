@@ -185,7 +185,20 @@ class _PdfScreenState extends State<PdfScreen> {
           ),
         ],
       ),
-      body: _body(),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: const Text(
+              'উৎস: Teletalk AllJobs',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          Expanded(child: _body()),
+        ],
+      ),
     );
   }
 

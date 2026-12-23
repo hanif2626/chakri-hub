@@ -21,6 +21,7 @@ class ProfileStore {
   static const _manualApplicationsKey = 'manual_applications_v1';
   static const _autoBackupFrequencyKey = 'auto_backup_frequency_v1';
   static const _lastAutoBackupAtKey = 'last_auto_backup_at_v1';
+  static const _policyAcceptedVersionKey = 'policy_accepted_version_v1';
 
   /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
   Future<Map<String, Map<String, dynamic>>> loadPayments() async {
@@ -134,6 +135,24 @@ class ProfileStore {
   Future<void> setSetupDone() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_setupDoneKey, true);
+  }
+
+  /// ব্যবহারকারী কোন সংস্করণের নীতিতে সম্মতি দিয়েছেন (০ = দেননি)।
+  Future<int> acceptedPolicyVersion() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_policyAcceptedVersionKey) ?? 0;
+  }
+
+  Future<void> acceptPolicy(int version) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_policyAcceptedVersionKey, version);
+  }
+
+  /// সার্কুলার cache শেষ কখন save হয়েছে (অফলাইনে দেখানোর জন্য)।
+  Future<DateTime?> circularsCacheAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_circularsCacheAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
   }
 
   Future<void> saveCircularsCache(List<Circular> circulars) async {
