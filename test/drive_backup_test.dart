@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +12,12 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    // path_provider-এর mock: import-এর ডকুমেন্ট অংশে লাগে।
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => '/tmp',
+    );
   });
 
   test('Drive অ্যাকাউন্ট ও শেষ ব্যাকআপের তারিখ save/load হয়', () async {
