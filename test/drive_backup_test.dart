@@ -1,0 +1,60 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:jobhub/services/backup_service.dart';
+import 'package:jobhub/services/profile_store.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Drive অ্যাকাউন্ট ও শেষ ব্যাকআপের তারিখ save/load হয়', () async {
+    final store = ProfileStore();
+    expect(await store.driveAccountEmail(), isNull);
+    expect(await store.lastDriveBackupAt(), isNull);
+    expect(await store.driveAutoBackupEnabled(), isFalse);
+
+    await store.saveDriveAccountEmail('user@example.com');
+    final at = DateTime(2026, 12, 24, 21, 30);
+    await store.saveLastDriveBackupAt(at);
+    await store.setDriveAutoBackupEnabled(true);
+
+    expect(await store.driveAccountEmail(), 'user@example.com');
+    expect(await store.lastDriveBackupAt(), at);
+    expect(await store.driveAutoBackupEnabled(), isTrue);
+
+    await store.saveDriveAccountEmail(null);
+    expect(await store.driveAccountEmail(), isNull);
+  });
+
+  test('Drive থেকে আসা JSON importFromJson দিয়ে ফেরত আসে', () async {
+    final store = ProfileStore();
+    final backup = jsonEncode({
+      'magic': 'jobhub-backup-v1',
+      'exportedAt': '2026-12-24T21:00:00',
+      'profiles': [],
+      'applied': ['d1', 'd2'],
+      'savedCirculars': ['c1'],
+      'payments': {},
+      'manualApplications': [],
+      'documents': [],
+    });
+    final r = await BackupService(store).importFromJson(backup);
+    expect(r.applications, 2);
+    expect(await store.loadApplied(), {'d1', 'd2'});
+    expect(await store.loadSavedCirculars(), {'c1'});
+  });
+
+  test('ভুল JSON হলে importFromJson error দেয়', () async {
+    final store = ProfileStore();
+    expect(
+      () => BackupService(store).importFromJson('{"magic":"other"}'),
+      throwsFormatException,
+    );
+  });
+}

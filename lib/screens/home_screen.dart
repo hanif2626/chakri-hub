@@ -681,15 +681,21 @@ class _HomeScreenState extends State<HomeScreen> {
     var notif = await store.circularNotificationsEnabled();
     var autoFreq = await widget.controller.autoBackupFrequency();
     var lastAuto = await widget.controller.lastAutoBackupAt();
+    var driveEmail = await widget.controller.driveAccountEmail();
+    var lastDrive = await widget.controller.lastDriveBackupAt();
+    var driveAuto = await widget.controller.driveAutoBackupEnabled();
+    var driveBusy = false;
     if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheet) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -800,6 +806,112 @@ class _HomeScreenState extends State<HomeScreen> {
                   'সেটার ব্যবধান অ্যাপ থেকে বদলানো যায় না।',
                   style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 12),
+                const Text('Google Drive ব্যাকআপ',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(
+                  driveEmail == null
+                      ? 'আপনার সব তথ্য আপনার নিজের Google অ্যাকাউন্টেই '
+                          'থাকবে, আমাদের কোনো সার্ভারে যাবে না। ফোন '
+                          'বদলালে একই অ্যাকাউন্টে সব ফেরত আসবে।'
+                      : 'অ্যাকাউন্ট: $driveEmail\n'
+                          '${lastDrive == null ? 'এখনো Drive ব্যাকআপ হয়নি।' : 'শেষ Drive ব্যাকআপ: ${bnDate(lastDrive)}'}',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: driveBusy
+                          ? null
+                          : () async {
+                              setSheet(() => driveBusy = true);
+                              try {
+                                final at =
+                                    await widget.controller.driveBackupNow();
+                                driveEmail = await widget.controller
+                                    .driveAccountEmail();
+                                lastDrive = at;
+                                if (sheetContext.mounted) {
+                                  ScaffoldMessenger.of(sheetContext)
+                                      .showSnackBar(const SnackBar(
+                                          content: Text(
+                                              'Google Drive-এ ব্যাকআপ হয়ে গেছে ✅')));
+                                }
+                              } catch (e) {
+                                if (sheetContext.mounted) {
+                                  ScaffoldMessenger.of(sheetContext)
+                                      .showSnackBar(SnackBar(
+                                          content: Text(
+                                              'Drive ব্যাকআপ হয়নি: $e')));
+                                }
+                              } finally {
+                                setSheet(() => driveBusy = false);
+                              }
+                            },
+                      icon: const Icon(Icons.cloud_upload_outlined),
+                      label: Text(driveEmail == null
+                          ? 'Google অ্যাকাউন্ট বেছে ব্যাকআপ করুন'
+                          : 'এখনই ব্যাকআপ করুন'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: driveBusy
+                          ? null
+                          : () async {
+                              setSheet(() => driveBusy = true);
+                              try {
+                                final r =
+                                    await widget.controller.driveRestore();
+                                driveEmail = await widget.controller
+                                    .driveAccountEmail();
+                                if (sheetContext.mounted) {
+                                  ScaffoldMessenger.of(sheetContext)
+                                      .showSnackBar(SnackBar(
+                                          content: Text(
+                                              'Drive থেকে ফিরেছে ✅ আবেদন ${r.applications}টি, প্রোফাইল ${r.profiles}টি')));
+                                }
+                              } catch (e) {
+                                if (sheetContext.mounted) {
+                                  ScaffoldMessenger.of(sheetContext)
+                                      .showSnackBar(SnackBar(
+                                          content: Text(
+                                              'Drive থেকে ফেরত আনা যায়নি: $e')));
+                                }
+                              } finally {
+                                setSheet(() => driveBusy = false);
+                              }
+                            },
+                      icon: const Icon(Icons.cloud_download_outlined),
+                      label: const Text('Drive থেকে ফেরত আনুন'),
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Drive অটো ব্যাকআপ'),
+                  subtitle: const Text(
+                      'প্রতিদিন অ্যাপ খুললে নিজে নিজে ব্যাকআপ হবে'),
+                  value: driveAuto,
+                  onChanged: (v) async {
+                    setSheet(() => driveAuto = v);
+                    await widget.controller.setDriveAutoBackupEnabled(v);
+                  },
+                ),
+                if (driveEmail != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: driveBusy
+                          ? null
+                          : () async {
+                              await widget.controller.driveSignOut();
+                              setSheet(() => driveEmail = null);
+                            },
+                      child: const Text('Google অ্যাকাউন্ট বদলান / সাইন আউট'),
+                    ),
+                  ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.backup_outlined),
@@ -841,6 +953,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   subtitle: Text('সংস্করণ ${bnNum(appRelease)}'),
                 ),
               ],
+              ),
             ),
           ),
         ),

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models/models.dart';
 import 'services/circular_check_service.dart';
 import 'services/backup_service.dart';
+import 'services/drive_backup_service.dart';
 import 'services/profile_store.dart';
 import 'services/teletalk_service.dart';
 
@@ -395,6 +396,36 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     return result;
   }
+
+  // ---- Google Drive ব্যাকআপ (ব্যবহারকারীর নিজের অ্যাকাউন্টে) ----
+
+  Future<String?> driveAccountEmail() => store.driveAccountEmail();
+
+  Future<DateTime?> lastDriveBackupAt() => store.lastDriveBackupAt();
+
+  Future<bool> driveAutoBackupEnabled() => store.driveAutoBackupEnabled();
+
+  Future<void> setDriveAutoBackupEnabled(bool value) =>
+      store.setDriveAutoBackupEnabled(value);
+
+  /// Google অ্যাকাউন্ট বেছে এখনই Drive-এ ব্যাকআপ।
+  Future<DateTime> driveBackupNow() =>
+      DriveBackupService(store).backupNow();
+
+  /// Drive থেকে ব্যাকআপ ফেরত আনা ও পর্দার ডেটা নতুন করে লোড।
+  Future<({int applications, int profiles})> driveRestore() async {
+    final result = await DriveBackupService(store).restore();
+    profiles = await store.loadProfiles();
+    applied = await store.loadApplied();
+    savedCirculars = await store.loadSavedCirculars();
+    payments = await store.loadPayments();
+    documents = await store.loadDocuments();
+    manualApplications = await store.loadManualApplications();
+    notifyListeners();
+    return result;
+  }
+
+  Future<void> driveSignOut() => DriveBackupService(store).signOut();
 
   Future<void> deleteDocument(String id) async {
     // অ্যাপের private জায়গায় রাখা কপি (যেমন NID ছবি) মুছে দিই,

@@ -165,8 +165,12 @@ class BackupService {
   /// যোগ হয় (additive): একই জিনিস থাকলে ফোনেরটাই থাকে।
   /// ফেরত দেয় কয়টি আবেদন ফিরল তার হিসাব।
   Future<({int applications, int profiles})> importFromFile(
-      File file) async {
-    final raw = await file.readAsString();
+          File file) async =>
+      importFromJson(await file.readAsString());
+
+  /// ব্যাকআপ JSON লেখা থেকে ফেরত আনা (Drive ব্যাকআপও এটাই ব্যবহার করে)।
+  Future<({int applications, int profiles})> importFromJson(
+      String raw) async {
     final data = Map<String, dynamic>.from(jsonDecode(raw) as Map);
     if (data['magic'] != _magic) {
       throw const FormatException('এটি Job Hub ব্যাকআপ ফাইল নয়');

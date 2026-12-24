@@ -18,6 +18,8 @@ import 'screens/profile_screens.dart';
 import 'screens/tracker_screen.dart';
 import 'screens/update_screen.dart';
 import 'services/background_tasks.dart';
+import 'services/drive_backup_service.dart';
+import 'services/profile_store.dart';
 import 'services/notification_service.dart';
 import 'services/theme_settings.dart';
 import 'services/update_service.dart';
@@ -55,6 +57,8 @@ Future<void> _initServices() async {
   } catch (_) {
     // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }
+  // Drive অটো ব্যাকআপ চালু থাকলে ও সময় হলে নীরবে ব্যাকআপ।
+  unawaited(DriveBackupService(ProfileStore()).autoBackupIfDue());
 }
 
 class JobHubApp extends StatelessWidget {

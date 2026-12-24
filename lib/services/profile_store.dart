@@ -22,6 +22,9 @@ class ProfileStore {
   static const _autoBackupFrequencyKey = 'auto_backup_frequency_v1';
   static const _lastAutoBackupAtKey = 'last_auto_backup_at_v1';
   static const _policyAcceptedVersionKey = 'policy_accepted_version_v1';
+  static const _driveAccountEmailKey = 'drive_account_email_v1';
+  static const _lastDriveBackupAtKey = 'last_drive_backup_at_v1';
+  static const _driveAutoBackupKey = 'drive_auto_backup_v1';
 
   /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
   Future<Map<String, Map<String, dynamic>>> loadPayments() async {
@@ -268,5 +271,42 @@ class ProfileStore {
   Future<void> saveLastAutoBackupAt(DateTime at) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_lastAutoBackupAtKey, at.millisecondsSinceEpoch);
+  }
+
+  /// Google Drive ব্যাকআপে বাছা অ্যাকাউন্টের email (দেখানোর জন্য)।
+  Future<String?> driveAccountEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_driveAccountEmailKey);
+  }
+
+  Future<void> saveDriveAccountEmail(String? email) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (email == null) {
+      await prefs.remove(_driveAccountEmailKey);
+    } else {
+      await prefs.setString(_driveAccountEmailKey, email);
+    }
+  }
+
+  Future<DateTime?> lastDriveBackupAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_lastDriveBackupAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> saveLastDriveBackupAt(DateTime at) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastDriveBackupAtKey, at.millisecondsSinceEpoch);
+  }
+
+  /// Drive অটো ব্যাকআপ (প্রতিদিন, অ্যাপ খুললে) চালু কিনা।
+  Future<bool> driveAutoBackupEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_driveAutoBackupKey) ?? false;
+  }
+
+  Future<void> setDriveAutoBackupEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_driveAutoBackupKey, value);
   }
 }
