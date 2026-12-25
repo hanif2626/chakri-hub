@@ -40,17 +40,15 @@ Future<void> main() async {
 }
 
 Future<void> _initServices() async {
-  try {
-    await pdfrxFlutterInitialize().timeout(const Duration(seconds: 10));
-  } catch (_) {}
-  try {
-    await MobileAds.instance
-        .initialize()
-        .timeout(const Duration(seconds: 10));
-  } catch (_) {}
+  // নোটিফিকেশন সবার আগে: অ্যাপ বন্ধ থাকা অবস্থায় নোটিফিকেশন
+  // চেপে খুললে launch payload যাতে তাড়াতাড়ি হাতে আসে।
   // প্রতিটা কাজ আলাদা try-তে: একটা ব্যর্থ হলে বাকিগুলো আটকাবে না।
-  // আগে একই try-তে notification initialize ব্যর্থ হলেই background
-  // check নিবন্ধনই হতো না (icon বাদ পড়ার ঘটনা, v60–v124)।
+  try {
+    await NotificationService.initialize()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
+  } catch (_) {
+    // নোটিফিকেশন সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
+  }
   try {
     await registerCircularCheckTask()
         .timeout(const Duration(seconds: 5), onTimeout: () {});
@@ -60,11 +58,13 @@ Future<void> _initServices() async {
         .timeout(const Duration(seconds: 5), onTimeout: () {});
   } catch (_) {}
   try {
-    await NotificationService.initialize()
-        .timeout(const Duration(seconds: 5), onTimeout: () {});
-  } catch (_) {
-    // নোটিফিকেশন সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
-  }
+    await pdfrxFlutterInitialize().timeout(const Duration(seconds: 10));
+  } catch (_) {}
+  try {
+    await MobileAds.instance
+        .initialize()
+        .timeout(const Duration(seconds: 10));
+  } catch (_) {}
   // Drive অটো ব্যাকআপ চালু থাকলে ও সময় হলে নীরবে ব্যাকআপ।
   unawaited(DriveBackupService(ProfileStore()).autoBackupIfDue());
 }
@@ -150,14 +150,14 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void initState() {
     super.initState();
-    NotificationService.tappedPayload.addListener(_onNotificationTap);
+    NotificationService.tappedSeq.addListener(_onNotificationTap);
     _initDeepLinks();
     _init();
   }
 
   @override
   void dispose() {
-    NotificationService.tappedPayload.removeListener(_onNotificationTap);
+    NotificationService.tappedSeq.removeListener(_onNotificationTap);
     _linkSub?.cancel();
     super.dispose();
   }
@@ -208,55 +208,57 @@ class _RootScreenState extends State<RootScreen> {
       _handleNotificationPayload(NotificationService.tappedPayload.value);
 
   /// নোটিফিকেশনে চাপ দিলে সরাসরি সেই সার্কুলারের PDF খোলে
-  /// (অ্যাপের ভেতরের viewer-এ); PDF না পেলে পদ-তালিকায় যায়,
-  /// সার্কুলারটাই না পেলে হোমের সার্কুলার তালিকায় থাকে।
+  /// (অ্যাপের ভেতরের viewer-এ, সংখ্যাগরিষ্ঠ file বেছে)।
+  /// payload-এ পদগুলোর primaryId থাকে বলে তালিকায় সার্কুলার
+  /// না থাকলেও PDF খোলে; পুরনো payload হলে তালিকা থেকে খোঁজে।
+  /// অ্যাডমিট/রেজাল্ট নোটিশে ট্র্যাকার, সারাংশ/পরীক্ষামূলকে হোম।
   void _handleNotificationPayload(String? payload) {
     if (payload == null || !mounted) return;
     if (payload.startsWith('tracker:')) {
       setState(() => _index = 3);
       return;
     }
-    if (payload.startsWith('circular:')) {
-      final id = payload.substring('circular:'.length);
-      // অ্যাপ সদ্য চালু হলে সার্কুলার লোড হতে একটু সময় লাগতে পারে।
-      Future<void> open() async {
-        for (var attempt = 0; attempt < 4; attempt++) {
-          for (final circular in _controller.circulars) {
-            if (circular.id != id) continue;
-            final url = await _controller.teletalk
-                .fetchMajorityAdvertisementUrl(
-                    [for (final d in circular.designations) d.primaryId]);
-            if (!mounted) return;
-            if (url != null && url.toLowerCase().contains('.pdf')) {
-              navigatorKey.currentState?.push(
-                MaterialPageRoute(
-                  builder: (_) => PdfScreen(title: circular.org, url: url!),
-                ),
-              );
-            } else {
-              navigatorKey.currentState?.push(
-                MaterialPageRoute(
-                  builder: (_) => ApplyFillerScreen(
-                  controller: _controller,
-                  circular: circular,
-                  designation: circular.designations.first,
-                  url: ApplyFillerScreen.postsUrl(circular),
-                  autoSelectPost: false,
-                ),
-                ),
-              );
-            }
-            return;
-          }
-          await Future.delayed(const Duration(seconds: 2));
-        }
-        if (mounted) setState(() => _index = 0);
-      }
-
-      open();
+    final target = NotificationService.parseCircularPayload(payload);
+    if (target == null) {
+      setState(() => _index = 0);
       return;
     }
-    setState(() => _index = 0);
+    Future<void> open() async {
+      var title = target.org;
+      var primaryIds = target.primaryIds;
+      if (primaryIds.isEmpty) {
+        // পুরনো payload: তালিকা লোড হওয়া পর্যন্ত অল্প অপেক্ষা।
+        for (var attempt = 0; attempt < 4 && primaryIds.isEmpty; attempt++) {
+          for (final circular in _controller.circulars) {
+            if (circular.id != target.id) continue;
+            title = circular.org;
+            primaryIds = [
+              for (final d in circular.designations) d.primaryId
+            ];
+            break;
+          }
+          if (primaryIds.isEmpty) {
+            await Future.delayed(const Duration(seconds: 2));
+          }
+        }
+      }
+      if (!mounted) return;
+      if (primaryIds.isEmpty) {
+        setState(() => _index = 0);
+        return;
+      }
+      final context = navigatorKey.currentContext ?? this.context;
+      await openCircularPdf(
+        context,
+        title: title.isEmpty ? 'সার্কুলার' : title,
+        primaryIds: primaryIds,
+        fetchAdvertisementUrl: _controller.teletalk.fetchAdvertisementUrl,
+        fetchMajorityAdvertisementUrl:
+            _controller.teletalk.fetchMajorityAdvertisementUrl,
+      );
+    }
+
+    open();
   }
 
   Future<void> _init() async {
@@ -278,8 +280,16 @@ class _RootScreenState extends State<RootScreen> {
     } finally {
       if (mounted) setState(() => _updateChecked = true);
     }
-    // নোটিফিকেশন থেকে অ্যাপ খুললে সেই সার্কুলারে যাই।
-    _handleNotificationPayload(NotificationService.launchPayload);
+    // নোটিফিকেশন থেকে অ্যাপ খুললে সেই সার্কুলারের PDF-এ যাই।
+    // initialize শেষ না হলে launch payload হাতে আসে না, তাই
+    // আগে অপেক্ষা (আগে এই দৌড়ে payload হারিয়ে যেত)।
+    try {
+      await NotificationService.initialize()
+          .timeout(const Duration(seconds: 5), onTimeout: () {});
+    } catch (_) {}
+    final launchPayload = NotificationService.launchPayload;
+    NotificationService.launchPayload = null;
+    _handleNotificationPayload(launchPayload);
     _maybePromptBattery();
   }
 

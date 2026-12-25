@@ -56,6 +56,7 @@ class AdmitCheckService {
             title: 'অ্যাডমিট কার্ড পাওয়া যাচ্ছে',
             body:
                 '${record['org'] ?? ''} ${record['post'] ?? ''} — User ID ও Password দিয়ে অ্যাডমিট নামান',
+            payload: 'tracker:admit',
           );
         }
       } catch (_) {}
@@ -74,6 +75,7 @@ class AdmitCheckService {
             title: 'নতুন নোটিশ এসেছে',
             body:
                 '${record['org'] ?? ''} ${record['post'] ?? ''} — অ্যাডমিট/পরীক্ষার নোটিশ দেখুন',
+            payload: 'tracker:notice',
           );
         }
         if (previous != hash) {
