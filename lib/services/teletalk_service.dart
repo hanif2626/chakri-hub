@@ -449,6 +449,44 @@ class TeletalkService {
         (d) => d.toLowerCase() == permanent.toLowerCase());
   }
 
+  /// স্থানীয় পর্যায়ের সার্কুলার কিনা যার জেলা প্রোফাইলের স্থায়ী
+  /// জেলার সাথে মেলে না (মালিকের নিয়ম ২০২৬-১২-২৫: এমন সার্কুলার
+  /// শেষ দিন হলেও তালিকার একদম শেষে থাকবে — নিজের জেলার না হলে
+  /// কাজে আসে না। লুকানো নয়, শুধু শেষে।)
+  ///
+  /// প্রতিষ্ঠানের নামে অন্য জেলার নাম থাকলেই স্থানীয় ধরি
+  /// (যেমন "Civil Surgeon Office, Sylhet",
+  /// "কাস্টমস, এক্সাইজ ও ভ্যাট কমিশনারেট, সিলেট")। তবে জাতীয়
+  /// প্রতিষ্ঠান (মন্ত্রণালয়/অধিদপ্তর/বিশ্ববিদ্যালয়/সদর দপ্তর ইত্যাদি)
+  /// নামে জেলা থাকলেও সারা দেশের জন্য খোলা, তাই সেগুলো নয়।
+  /// প্রোফাইলে স্থায়ী জেলা না থাকলে false (আগের আচরণই থাকবে)।
+  static bool isOtherDistrictLocal(Circular c, ApplicantProfile profile) {
+    final permanent = profile.get('permanentDistrict');
+    if (permanent.isEmpty) return false;
+    final district = _districtInOrgName(c);
+    if (district == null) return false;
+    if (district.toLowerCase() == permanent.toLowerCase()) return false;
+    // DC/বিভাগীয়/ট্যাক্স জোনের যোগ্য তালিকায় নিজের জেলা থাকলে
+    // সেটা নিজেরই (যেমন বগুড়া ট্যাক্স জোনে জয়পুরহাট)।
+    if (districtEligible(c, profile) == true) return false;
+    final hay = '${c.orgName} ${c.orgNameBn}'.toLowerCase();
+    const nationalMarkers = [
+      'ministry', 'মন্ত্রণালয়', 'directorate', 'অধিদপ্তর',
+      'university', 'বিশ্ববিদ্যালয়', 'headquarters', 'head office',
+      'সদর দপ্তর', 'প্রধান কার্যালয়', 'secretariat', 'সচিবালয়',
+      'national', 'জাতীয়', 'bangladesh bank', 'বাংলাদেশ ব্যাংক',
+      'election commission', 'নির্বাচন কমিশন',
+      'public service commission', 'সরকারি কর্ম কমিশন',
+      'anti corruption', 'দুর্নীতি দমন', 'supreme court', 'সুপ্রিম কোর্ট',
+      'high court', 'হাইকোর্ট', 'parliament', 'জাতীয় সংসদ',
+      'civil aviation', 'বেসামরিক বিমান',
+    ];
+    for (final m in nationalMarkers) {
+      if (hay.contains(m)) return false;
+    }
+    return true;
+  }
+
   /// পদটি প্রোফাইলের লক্ষ্য/জেলার সাথে মেলে কিনা।
   /// স্থায়ী জেলা শুধু মিলের কাজে ব্যবহৃত হয় — Home-এ দেখানো হয় না।
   static bool designationMatches(

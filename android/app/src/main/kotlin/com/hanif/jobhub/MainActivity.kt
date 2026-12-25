@@ -117,6 +117,14 @@ class MainActivity : FlutterActivity() {
                 val c = Canvas(b)
                 d.setBounds(0, 0, 48, 48); d.draw(c); b
             } catch (_: Exception) { null }
+            // Watermark-এর জন্য বড় আকারে আসল launcher icon
+            // (নীল বৃত্তে সাদা ব্যাগ) — promo icon নয়।
+            val wmIcon = try {
+                val d = packageManager.getApplicationIcon(packageName)
+                val b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+                val c = Canvas(b)
+                d.setBounds(0, 0, 256, 256); d.draw(c); b
+            } catch (_: Exception) { null }
             for (i in 0 until renderer.pageCount) {
                 val page = renderer.openPage(i)
                 val scale = 2
@@ -134,6 +142,42 @@ class MainActivity : FlutterActivity() {
                 canvas.drawBitmap(bmp, null,
                     Rect(0, 0, page.width, page.height), null)
                 bmp.recycle()
+                // Watermark: প্রতি পেজে একটাই, মাঝখানে, ~২৮° বাঁকা।
+                // আসল logo রঙিন কিন্তু হালকা (~২৫% opacity), পাশে
+                // "Job Hub" কালো লেখা আরো হালকা (~১৬%) — নিচের
+                // আসল লেখা পড়তে অসুবিধা হবে না (মালিকের অনুমোদিত demo)।
+                run {
+                    val wmText = Paint().apply {
+                        color = Color.BLACK; alpha = 42
+                        textSize = page.width * 0.085f
+                        isFakeBoldText = true; isAntiAlias = true
+                    }
+                    val logoSize = page.width * 0.14f
+                    val gap = page.width * 0.03f
+                    val textW = wmText.measureText("Job Hub")
+                    val totalW = logoSize + gap + textW
+                    canvas.save()
+                    canvas.translate(page.width / 2f, page.height / 2f)
+                    canvas.rotate(-28f)
+                    if (wmIcon != null) {
+                        val logoPaint = Paint().apply {
+                            alpha = 64; isAntiAlias = true; isFilterBitmap = true
+                        }
+                        canvas.drawBitmap(
+                            wmIcon, null,
+                            android.graphics.RectF(
+                                -totalW / 2f, -logoSize / 2f,
+                                -totalW / 2f + logoSize, logoSize / 2f),
+                            logoPaint)
+                    }
+                    val fm = wmText.fontMetrics
+                    canvas.drawText(
+                        "Job Hub",
+                        -totalW / 2f + logoSize + gap,
+                        -(fm.ascent + fm.descent) / 2f,
+                        wmText)
+                    canvas.restore()
+                }
                 val line = Paint().apply { color = Color.rgb(0, 148, 68); strokeWidth = 1.5f }
                 canvas.drawLine(0f, page.height.toFloat(),
                     page.width.toFloat(), page.height.toFloat(), line)

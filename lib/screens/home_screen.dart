@@ -220,14 +220,18 @@ class _HomeScreenState extends State<HomeScreen> {
       circular.designations.any((d) => widget.controller.isApplied(d.id)) ||
       _manualMatches(circular);
 
-  /// DC / বিভাগীয় কমিশনার / Tax Zone — নিজের জেলা-বিভাগ না মিললে
-  /// সবার একদম নিচে (আবেদন করাগুলোরও নিচে)। লুকানো নয়, শুধু নিচে।
-  int _districtRank(Circular c) =>
-      TeletalkService.districtEligible(
-                  c, widget.controller.defaultProfile) ==
-              false
-          ? 2
-          : 0;
+  /// DC / বিভাগীয় কমিশনার / Tax Zone এবং অন্য জেলার স্থানীয়
+  /// সার্কুলার — নিজের জেলা না মিললে সবার একদম নিচে (আবেদন
+  /// করাগুলোরও নিচে), শেষ দিন হলেও। লুকানো নয়, শুধু নিচে।
+  /// নিজের জেলা + সারা দেশের সার্কুলার আগে, নিজেদের মধ্যে
+  /// আগের ক্রমই থাকে।
+  int _districtRank(Circular c) {
+    final profile = widget.controller.defaultProfile;
+    return (TeletalkService.districtEligible(c, profile) == false ||
+            TeletalkService.isOtherDistrictLocal(c, profile))
+        ? 2
+        : 0;
+  }
 
   /// আবেদন করা সার্কুলার নিচে, জেলা/বিভাগ না-মেলাগুলো একদম নিচে।
   List<Circular> _appliedLast(List<Circular> list) {

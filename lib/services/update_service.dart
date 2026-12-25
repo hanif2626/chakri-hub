@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 /// অ্যাপের বর্তমান সংস্করণ (pubspec-এর version-এর সাথে মিলিয়ে রাখুন)।
-const appVersion = '1.2.0';
+const appVersion = '1.2.3';
 
 /// Amazon Appstore build কিনা। CI-তে amazon flavor build-এর সময়
 /// --dart-define=AMAZON_BUILD=true দেওয়া হয়। Amazon build-এ self-update
@@ -15,11 +15,15 @@ const appVersion = '1.2.0';
 const amazonBuild = bool.fromEnvironment('AMAZON_BUILD');
 
 /// এই build-এর release নম্বর (GitHub release tag v111 = 111)।
-/// CI build-এ --build-number=run_number দেওয়া হয়, তাই ফোনে ইনস্টল
-/// করা versionCode থেকেই আসল release নম্বর পাওয়া যায় (নিচে
-/// normalizeVersionCode দেখুন)। এই ধ্রুবক শুধু fallback — তবু
-/// pubspec-এর +নম্বরের সাথে মিলিয়ে রাখতে হবে।
-const appRelease = 120;
+/// ফোনে ইনস্টল করা versionCode থেকেই আসল release নম্বর পাওয়া
+/// যায় (নিচে normalizeVersionCode দেখুন)। tag (CI run_number)
+/// আর pubspec-এর +নম্বর একই হতে হবে — নইলে সর্বশেষটা ইনস্টল
+/// থাকলেও update পর্দা আবার আসে (আগে tag v123 কিন্তু
+/// versionCode 2122 ছিল, সেটাই হয়েছিল)। এই build-এ দুটোই
+/// 124। স্থায়ী সমাধান workflow-তে --build-number=run_number,
+/// সেটা workflow permission ছাড়া বসানো যায়নি। এই ধ্রুবক
+/// fallback — pubspec-এর +নম্বরের সাথে মিলিয়ে রাখতে হবে।
+const appRelease = 124;
 
 /// আপডেট যাচাইয়ের ঠিকানা — GitHub Releases-এর সর্বশেষ রিলিজ।
 const updateCheckUrl =

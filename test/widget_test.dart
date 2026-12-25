@@ -297,6 +297,67 @@ void main() {
         containsAll(['Rajshahi', 'Joypurhat', 'Bogura']));
   });
 
+  test('other-district local circulars rank last, national/own do not', () {
+    final profile = ApplicantProfile(
+      id: 'x',
+      target1: 'অফিস সহায়ক',
+      values: {'permanentDistrict': 'Joypurhat'},
+    );
+    Circular org(String id, String name, [String nameBn = '']) => Circular(
+          id: id,
+          orgName: name,
+          orgNameBn: nameBn,
+          designations: const [
+            Designation(
+              id: 'd',
+              titleBn: 'অফিস সহায়ক',
+              titleEn: 'Office Support Staff',
+              vacancy: 5,
+              applyUrl: '',
+              detailsUrl: '',
+            ),
+          ],
+        );
+    // অন্য জেলার স্থানীয় অফিস — শেষে যাবে।
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('a', 'Civil Surgeon Office, Sylhet (CSSYLHET)'), profile),
+        true);
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('b', '', 'কাস্টমস, এক্সাইজ ও ভ্যাট কমিশনারেট, সিলেট'), profile),
+        true);
+    // নিজের জেলা — নয়।
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('c', 'Civil Surgeon Office, Joypurhat'), profile),
+        false);
+    // সারা দেশের প্রতিষ্ঠান — নয় (নামে জেলা নেই / জাতীয়)।
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('d', 'Bangladesh Bureau of Statistics (BBS)'), profile),
+        false);
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('e', 'Ministry of Social Welfare, Dhaka'), profile),
+        false);
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('f', 'University of Dhaka'), profile),
+        false);
+    // বগুড়া ট্যাক্স জোনে জয়পুরহাট যোগ্য — নিজেরই ধরা হবে।
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('g', 'Tax Zone- Bogra (TAXBOG)'), profile),
+        false);
+    // প্রোফাইলে জেলা না থাকলে আগের আচরণ।
+    final noDistrict = ApplicantProfile(id: 'y', target1: 'অফিস সহায়ক');
+    expect(
+        TeletalkService.isOtherDistrictLocal(
+            org('h', 'Civil Surgeon Office, Sylhet'), noDistrict),
+        false);
+  });
+
   test('profiles keep separate data, photo and signature', () {
     final first = ApplicantProfile(
       id: 'p1',
