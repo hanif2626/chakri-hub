@@ -48,7 +48,7 @@ Future<String> stampedPdfPath(String path) async {
 
 Future<void> sharePdfFile({required String path, required String title}) async {
   final sharePath = await stampedPdfPath(path);
-  return SharePlus.instance.share(
+  await SharePlus.instance.share(
     ShareParams(
       files: [
         XFile(sharePath,
