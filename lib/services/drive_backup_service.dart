@@ -24,7 +24,9 @@ class DriveBackupService {
   /// Web OAuth client ID (ঐচ্ছিক)। --dart-define=GOOGLE_SERVER_CLIENT_ID
   /// দিয়ে বসানো যায়; না থাকলেও Android client দিয়ে authorization হয়।
   static const _serverClientId =
-      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID',
+          defaultValue:
+              '1027434643658-4pm5024tg2pfkbm3kg69rp47h6fm5340.apps.googleusercontent.com');
 
   static bool _initialized = false;
 
