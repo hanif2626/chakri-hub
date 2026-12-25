@@ -19,6 +19,15 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -65,6 +74,19 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jobhub/pdf_stamp")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "stampPdf") {
+                    val path = call.argument<String>("path")
+                    Thread {
+                        val out = if (path == null) null else stampPdf(path)
+                        runOnUiThread { result.success(out) }
+                    }.start()
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jobhub/settings")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -73,6 +95,74 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// PDF-এর প্রতিটা পেজের নিচে Job Hub branding বসানো কপি বানায়।
+    /// মূল পেজ ছবি হিসেবে উপরে, নিচে আলাদা footer band — আসল
+    /// লেখা ঢাকা পড়ে না। ব্যর্থ হলে null (Dart আসল ফাইল শেয়ার করে)।
+    private fun stampPdf(path: String): String? {
+        return try {
+            val src = File(path)
+            if (!src.exists()) return null
+            val pfd = ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY)
+            val renderer = PdfRenderer(pfd)
+            if (renderer.pageCount == 0 || renderer.pageCount > 40) {
+                renderer.close(); pfd.close(); return null
+            }
+            val doc = PdfDocument()
+            val footerH = 34
+            val icon = try {
+                val d = packageManager.getApplicationIcon(packageName)
+                val b = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+                val c = Canvas(b)
+                d.setBounds(0, 0, 48, 48); d.draw(c); b
+            } catch (_: Exception) { null }
+            for (i in 0 until renderer.pageCount) {
+                val page = renderer.openPage(i)
+                val scale = 2
+                val bmp = Bitmap.createBitmap(
+                    page.width * scale, page.height * scale,
+                    Bitmap.Config.ARGB_8888)
+                bmp.eraseColor(Color.WHITE)
+                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                page.close()
+                val info = PdfDocument.PageInfo.Builder(
+                    page.width, page.height + footerH, i + 1).create()
+                val outPage = doc.startPage(info)
+                val canvas = outPage.canvas
+                canvas.drawColor(Color.WHITE)
+                canvas.drawBitmap(bmp, null,
+                    Rect(0, 0, page.width, page.height), null)
+                bmp.recycle()
+                val line = Paint().apply { color = Color.rgb(0, 148, 68); strokeWidth = 1.5f }
+                canvas.drawLine(0f, page.height.toFloat(),
+                    page.width.toFloat(), page.height.toFloat(), line)
+                if (icon != null) {
+                    canvas.drawBitmap(icon, null,
+                        Rect(10, page.height + 5, 34, page.height + 29), null)
+                }
+                val title = Paint().apply {
+                    color = Color.rgb(0, 110, 50); textSize = 13f
+                    isFakeBoldText = true; isAntiAlias = true
+                }
+                canvas.drawText("Job Hub", 40f, page.height + 16f, title)
+                val sub = Paint().apply {
+                    color = Color.DKGRAY; textSize = 8.5f; isAntiAlias = true
+                }
+                canvas.drawText(
+                    "সরকারি চাকরির সার্কুলার ও আবেদন সহায়ক অ্যাপ  •  " +
+                    "github.com/hanif2626/chakri-hub/releases/latest",
+                    40f, page.height + 28f, sub)
+                doc.finishPage(outPage)
+            }
+            renderer.close(); pfd.close()
+            val outFile = File(cacheDir, "jobhub-stamped-${System.currentTimeMillis()}.pdf")
+            FileOutputStream(outFile).use { doc.writeTo(it) }
+            doc.close()
+            if (outFile.length() > 0) outFile.absolutePath else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun hasSmsPermissions(): Boolean {

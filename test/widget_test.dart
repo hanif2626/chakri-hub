@@ -9,17 +9,22 @@ import 'package:jobhub/services/teletalk_service.dart';
 import 'package:jobhub/services/update_service.dart';
 import 'package:jobhub/services/filler_script.dart';
 import 'package:jobhub/services/pdf_share.dart';
+import 'package:jobhub/widgets/web_error_view.dart';
 
 void main() {
   testWidgets('app starts and shows title', (tester) async {
     SharedPreferences.setMockInitialValues(
-        {'setup_done_v1': true, 'policy_accepted_version_v1': 1});
+        {'setup_done_v1': true, 'policy_accepted_version_v1': 1, 'auto_backup_prompt_shown_v1': true});
     await tester.pumpWidget(const JobHubApp());
     // নেটওয়ার্ক টাইমআউট/রিট্রাই টাইমারগুলো শেষ হতে দিই (টেস্টে HTTP 400 ফেরত আসে)
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 30));
     }
     expect(find.text('আপনার জন্য'), findsWidgets);
+  });
+
+  test('web error reason is Bengali, never blank', () {
+    expect(webErrorReason(null), contains('সাইট'));
   });
 
   test('profile json round trip keeps values and targets', () {

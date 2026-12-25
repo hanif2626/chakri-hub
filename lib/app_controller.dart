@@ -408,6 +408,12 @@ class AppController extends ChangeNotifier {
   Future<void> setDriveAutoBackupEnabled(bool value) =>
       store.setDriveAutoBackupEnabled(value);
 
+  Future<int> driveAutoBackupIntervalDays() =>
+      store.driveAutoBackupIntervalDays();
+
+  Future<void> setDriveAutoBackupIntervalDays(int days) =>
+      store.setDriveAutoBackupIntervalDays(days);
+
   /// Google অ্যাকাউন্ট বেছে এখনই Drive-এ ব্যাকআপ।
   Future<DateTime> driveBackupNow() =>
       DriveBackupService(store).backupNow();

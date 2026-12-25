@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'app_controller.dart';
 import 'screens/apply_filler_screen.dart';
+import 'screens/auto_backup_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -136,6 +137,7 @@ class _RootScreenState extends State<RootScreen> {
   bool _updateChecked = false;
   bool _setupDone = true;
   bool _policyAccepted = true;
+  bool _autoBackupPromptShown = true;
   int _index = 0;
 
   @override
@@ -264,6 +266,8 @@ class _RootScreenState extends State<RootScreen> {
       _setupDone = await _controller.store.isSetupDone();
       _policyAccepted =
           await _controller.store.acceptedPolicyVersion() >= policyVersion;
+      _autoBackupPromptShown =
+          await _controller.store.autoBackupPromptShown();
       _update = await updateFuture;
     } catch (_) {
       _update = null;
@@ -347,6 +351,17 @@ class _RootScreenState extends State<RootScreen> {
         onAccept: () async {
           await _controller.store.acceptPolicy(policyVersion);
           if (mounted) setState(() => _policyAccepted = true);
+        },
+      );
+    }
+
+    // নীতিতে সম্মতির পর একবারই: অটো ব্যাকাপ চালু করার পর্দা।
+    if (!_autoBackupPromptShown) {
+      return AutoBackupScreen(
+        controller: _controller,
+        onDone: () async {
+          await _controller.store.setAutoBackupPromptShown();
+          if (mounted) setState(() => _autoBackupPromptShown = true);
         },
       );
     }

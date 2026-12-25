@@ -14,6 +14,7 @@ import '../services/webview_download.dart';
 import '../widgets/admin_whatsapp_button.dart';
 import 'payment_screen.dart';
 import '../utils/open_external.dart';
+import '../widgets/web_error_view.dart';
 
 /// ট্র্যাকার থেকে এক চাপে অ্যাডমিট কার্ড / Applied Form পেজ — সেভ করা
 /// User ID/Password দেখানো থাকে, PDF নামলে অ্যাপেই খোলে ও শেয়ার করা যায়।
@@ -77,6 +78,9 @@ class _AdmitScreenState extends State<AdmitScreen> {
   /// "ফি দিন" চাপলে খুলবে; SMS ধাপ শুরু হলে নিজে থেকে খোলা থাকবে।
   bool _payExpanded = false;
   Timer? _payTimer;
+  String? _webError;
+  String _currentUrl = '';
+  Timer? _loadTimer;
   final _pinController = TextEditingController();
 
   String get _keyword {
@@ -312,9 +316,38 @@ class _AdmitScreenState extends State<AdmitScreen> {
         },
       )
       ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (_) {
+        onPageStarted: (u) {
+          if (mounted) {
+            setState(() { _currentUrl = u; _webError = null; });
+          }
+          _loadTimer?.cancel();
+          _loadTimer = Timer(const Duration(seconds: 30), () {
+            if (mounted && _webError == null) {
+              setState(() => _webError = webErrorReason(null));
+            }
+          });
+        },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame != true) return;
+          _loadTimer?.cancel();
+          if (mounted) setState(() => _webError = webErrorReason(error));
+        },
+        onPageFinished: (_) async {
+          _loadTimer?.cancel();
           _web.runJavaScript(WebViewDownload.hookJs);
           _autofill();
+          try {
+            final blank = await _web.runJavaScriptReturningResult(
+              "(function(){var t=document.body?document.body.innerText.trim():'';"
+              "var n=document.body?document.body.children.length:0;"
+              "return t.length<5 && n<3;})()",
+            );
+            if (blank.toString() == 'true' && mounted) {
+              setState(() => _webError =
+                  'সাইট থেকে ফাঁকা পেজ এসেছে — সাইট বন্ধ থাকতে '
+                  'পারে, অথবা এখন সাড়া দিচ্ছে না।');
+            }
+          } catch (_) {}
         },
         onNavigationRequest: (request) {
           if (WebViewDownload.isDownloadUrl(request.url)) {
@@ -330,6 +363,7 @@ class _AdmitScreenState extends State<AdmitScreen> {
   @override
   void dispose() {
     _payTimer?.cancel();
+    _loadTimer?.cancel();
     _pinController.dispose();
     super.dispose();
   }
@@ -720,7 +754,18 @@ class _AdmitScreenState extends State<AdmitScreen> {
           Expanded(
             child: _pdfPath != null
                 ? PDFView(filePath: _pdfPath!)
-                : WebViewWidget(controller: _web),
+                : _webError != null
+                    ? WebErrorView(
+                        reason: _webError!,
+                        url: _currentUrl.isEmpty
+                            ? widget.applyUrl
+                            : _currentUrl,
+                        onRetry: () {
+                          setState(() => _webError = null);
+                          _web.reload();
+                        },
+                      )
+                    : WebViewWidget(controller: _web),
           ),
         ],
       ),

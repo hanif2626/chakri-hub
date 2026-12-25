@@ -684,6 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
     var driveEmail = await widget.controller.driveAccountEmail();
     var lastDrive = await widget.controller.lastDriveBackupAt();
     var driveAuto = await widget.controller.driveAutoBackupEnabled();
+    var driveInterval = await widget.controller.driveAutoBackupIntervalDays();
     var driveBusy = false;
     if (!mounted) return;
     showModalBottomSheet<void>(
@@ -890,15 +891,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Drive অটো ব্যাকআপ'),
+                  title: const Text('Drive অটো ব্যাকাপ'),
                   subtitle: const Text(
-                      'প্রতিদিন অ্যাপ খুললে নিজে নিজে ব্যাকআপ হবে'),
+                      'বাছা ব্যবধানে অ্যাপ খুললে নিজে নিজে ব্যাকাপ হবে'),
                   value: driveAuto,
                   onChanged: (v) async {
                     setSheet(() => driveAuto = v);
                     await widget.controller.setDriveAutoBackupEnabled(v);
                   },
                 ),
+                if (driveAuto)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (days, label) in [
+                        (7, 'সাপ্তাহিক'),
+                        (30, 'মাসিক'),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: driveInterval == days,
+                          onSelected: (_) async {
+                            setSheet(() => driveInterval = days);
+                            await widget.controller
+                                .setDriveAutoBackupIntervalDays(days);
+                          },
+                        ),
+                    ],
+                  ),
                 if (driveEmail != null)
                   Align(
                     alignment: Alignment.centerLeft,

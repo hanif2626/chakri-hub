@@ -25,6 +25,8 @@ class ProfileStore {
   static const _driveAccountEmailKey = 'drive_account_email_v1';
   static const _lastDriveBackupAtKey = 'last_drive_backup_at_v1';
   static const _driveAutoBackupKey = 'drive_auto_backup_v1';
+  static const _driveAutoIntervalKey = 'drive_auto_interval_days_v1';
+  static const _autoBackupPromptShownKey = 'auto_backup_prompt_shown_v1';
 
   /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
   Future<Map<String, Map<String, dynamic>>> loadPayments() async {
@@ -308,5 +310,28 @@ class ProfileStore {
   Future<void> setDriveAutoBackupEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_driveAutoBackupKey, value);
+  }
+
+  /// Drive অটো ব্যাকাপের ব্যবধান (দিন): ৭ সাপ্তাহিক, ৩০ মাসিক।
+  /// পুরনো ব্যবহারকারীর জন্য ডিফল্ট ১ (প্রতিদিন, আগের আচরণ)।
+  Future<int> driveAutoBackupIntervalDays() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_driveAutoIntervalKey) ?? 1;
+  }
+
+  Future<void> setDriveAutoBackupIntervalDays(int days) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_driveAutoIntervalKey, days);
+  }
+
+  /// অটো ব্যাকাপের পর্দা একবার দেখানো হয়েছে কিনা।
+  Future<bool> autoBackupPromptShown() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_autoBackupPromptShownKey) ?? false;
+  }
+
+  Future<void> setAutoBackupPromptShown() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_autoBackupPromptShownKey, true);
   }
 }

@@ -179,9 +179,10 @@ class DriveBackupService {
   Future<void> autoBackupIfDue() async {
     try {
       if (!await store.driveAutoBackupEnabled()) return;
+      final days = await store.driveAutoBackupIntervalDays();
       final last = await store.lastDriveBackupAt();
       if (last != null &&
-          DateTime.now().difference(last) < const Duration(hours: 24)) {
+          DateTime.now().difference(last) < Duration(days: days)) {
         return;
       }
       await backupNow(interactive: false);

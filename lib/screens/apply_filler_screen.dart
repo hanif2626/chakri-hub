@@ -14,6 +14,7 @@ import '../services/sms_payment_service.dart';
 import '../services/webview_download.dart';
 import 'payment_screen.dart';
 import '../utils/open_external.dart';
+import '../widgets/web_error_view.dart';
 
 /// Chrome-এর মতো full-screen ইন-অ্যাপ ব্রাউজার + ধাপে ধাপে ফর্ম ফিলার।
 /// Submit ব্যবহারকারী নিজে করেন; CAPTCHA-তে হাত দেওয়া হয় না।
@@ -61,6 +62,8 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
   late final WebViewController _web;
   String _urlText = '';
   int _loadProgress = 0;
+  String? _webError;
+  Timer? _loadTimer;
   bool _filling = false;
   bool _done = false;
   bool _formReady = false;
@@ -174,11 +177,39 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
               setState(() {
                 _urlText = u;
                 _formReady = false;
+                _webError = null;
               });
+            }
+            _loadTimer?.cancel();
+            _loadTimer = Timer(const Duration(seconds: 30), () {
+              if (mounted && _loadProgress < 100 && _webError == null) {
+                setState(() => _webError = webErrorReason(null));
+              }
+            });
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame != true) return;
+            _loadTimer?.cancel();
+            if (mounted) {
+              setState(() => _webError = webErrorReason(error));
             }
           },
           onPageFinished: (u) async {
+            _loadTimer?.cancel();
             if (mounted) setState(() => _urlText = u);
+            // ফাঁকা/কালো পেজ: লোড শেষ কিন্তু কিছুই নেই।
+            try {
+              final blank = await _web.runJavaScriptReturningResult(
+                "(function(){var t=document.body?document.body.innerText.trim():'';"
+                "var n=document.body?document.body.children.length:0;"
+                "return t.length<5 && n<3;})()",
+              );
+              if (blank.toString() == 'true' && mounted) {
+                setState(() => _webError =
+                    'সাইট থেকে ফাঁকা পেজ এসেছে — সাইট বন্ধ থাকতে '
+                    'পারে, অথবা এখন সাড়া দিচ্ছে না।');
+              }
+            } catch (_) {}
             _web.runJavaScript(
               "(function(){var sw2=window.screen.width||window.innerWidth;var kids=document.body?document.body.children:[];var minL=1e9,maxR=0;for(var i=0;i<kids.length;i++){var r=kids[i].getBoundingClientRect();if(r.width>0){if(r.left<minL)minL=r.left;if(r.right>maxR)maxR=r.right;}}var cw=maxR-minL;if(cw<50)cw=Math.max(document.documentElement.scrollWidth||0,document.body?document.body.scrollWidth:0);if(cw>50){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width='+Math.round(cw)+', initial-scale='+(sw2/cw)+', maximum-scale=3, user-scalable=yes';if(document.body)document.body.style.margin='0';}})();",
             );
@@ -687,6 +718,7 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
 
   @override
   void dispose() {
+    _loadTimer?.cancel();
     _payTimer?.cancel();
     _pinController.dispose();
     super.dispose();
@@ -1127,10 +1159,19 @@ class _ApplyFillerScreenState extends State<ApplyFillerScreen> {
                 ),
               ),
             Expanded(
-              child: Container(
-                color: Colors.white,
-                child: WebViewWidget(controller: _web),
-              ),
+              child: _webError != null
+                  ? WebErrorView(
+                      reason: _webError!,
+                      url: _urlText.isEmpty ? widget.url : _urlText,
+                      onRetry: () {
+                        setState(() => _webError = null);
+                        _web.reload();
+                      },
+                    )
+                  : Container(
+                      color: Colors.white,
+                      child: WebViewWidget(controller: _web),
+                    ),
             ),
             if (_done && _unresolved.isNotEmpty && !_isPreview)
               Container(
