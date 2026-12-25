@@ -74,15 +74,17 @@ class CircularCheckService {
     final profile = _defaultProfile(await store.loadProfiles());
     final hits = detectNew(live, profile, seen);
 
+    // seen তালিকা notification সফলভাবে দেখানোর পরেই save হয়।
+    // আগে save হয়ে যেত বলে notification ব্যর্থ হলে (icon বাদ
+    // পড়ার ঘটনা) ওই সার্কুলারের খবর চিরতরে হারিয়ে যেত।
+    if (notify &&
+        hits.isNotEmpty &&
+        await store.circularNotificationsEnabled()) {
+      await NotificationService.showHits(hits);
+    }
     var newSeen = {...seen, ...currentIds};
     if (newSeen.length > 5000) newSeen = currentIds;
     await store.saveSeenDesignationIds(newSeen);
-
-    if (notify && hits.isNotEmpty) {
-      if (await store.circularNotificationsEnabled()) {
-        await NotificationService.showHits(hits);
-      }
-    }
     return hits;
   }
 
@@ -110,6 +112,8 @@ class CircularCheckService {
   Future<bool> checkBackground() async {
     final store = ProfileStore();
     final service = TeletalkService(store);
+    // background কাজ সত্যিই চলেছে কিনা Settings-এ দেখানোর জন্য।
+    await store.saveLastBackgroundCheckAt(DateTime.now());
 
     // ধীর নেটে একবার ব্যর্থ হলেই হাল ছাড়া নয় — অল্প ব্যবধানে retry।
     ({int total, Set<String> firstPageIds})? probe;

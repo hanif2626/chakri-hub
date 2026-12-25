@@ -25,6 +25,11 @@ void callbackDispatcher() {
     var ok = false;
     try {
       await NotificationService.initialize();
+    } catch (_) {
+      // initialize ব্যর্থ হলেও চেক চলবে; notification দেখানোর
+      // সময় আবার চেষ্টা হবে, ব্যর্থ হলে seen save হবে না।
+    }
+    try {
       // হালকা probe-ভিত্তিক চেক; নেটওয়ার্ক ব্যর্থ হলে false আসে,
       // তখন WorkManager backoff দিয়ে আবার চেষ্টা করে।
       ok = await CircularCheckService().checkBackground();
@@ -54,7 +59,8 @@ Future<void> registerCircularCheckTask() async {
     CircularCheckService.taskName,
     frequency: const Duration(hours: 1),
     constraints: Constraints(networkType: NetworkType.connected),
-    existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+    // keep: প্রতি app খোলায় ঘণ্টার হিসাব reset হবে না।
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
     backoffPolicy: BackoffPolicy.exponential,
     backoffPolicyDelay: const Duration(minutes: 10),
   );

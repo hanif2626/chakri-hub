@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon শুধু Dart code-এর লেখা ('@drawable/ic_notification')
+     হিসেবে ডাকা হয়; এই নির্দেশ না থাকলে release build-এর resource
+     shrinker icon-টা "অব্যবহৃত" ভেবে বাদ দিয়ে দেয়, তখন notification
+     ব্যবস্থা চালুই হয় না (v60–v124-এ ঠিক এটাই ঘটেছিল)। -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification" />

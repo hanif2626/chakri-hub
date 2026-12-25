@@ -119,6 +119,19 @@ class NotificationService {
     );
   }
 
+  /// পরীক্ষামূলক নোটিফিকেশন (Settings থেকে) — ব্যর্থ হলে আসল
+  /// ভুলটা উপরে উঠে যাবে, নীরব ব্যর্থতা নয়।
+  static Future<void> showTest() async {
+    await initialize();
+    await _plugin.show(
+      id: stableId('jobhub-test-notification'),
+      title: 'Job Hub পরীক্ষামূলক নোটিফিকেশন',
+      body: 'নোটিফিকেশন ঠিকমতো কাজ করছে ✅ নতুন সার্কুলার এলেও এভাবেই খবর পাবেন।',
+      notificationDetails: _details('নোটিফিকেশন ঠিকমতো কাজ করছে ✅'),
+      payload: 'circulars',
+    );
+  }
+
   /// নতুন সার্কুলারগুলোর নোটিফিকেশন দেখায়: একটি হলে সরাসরি সেটির,
   /// একাধিক হলে একটি সারাংশ।
   static Future<void> showHits(List<NewCircularHit> hits) async {

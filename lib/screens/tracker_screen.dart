@@ -276,6 +276,8 @@ class _CircularInfo extends StatelessWidget {
       title: row.org,
       primaryIds: ids,
       fetchAdvertisementUrl: controller.teletalk.fetchAdvertisementUrl,
+      fetchMajorityAdvertisementUrl:
+          controller.teletalk.fetchMajorityAdvertisementUrl,
       fallbackUrl: row.payment?['detailsUrl']?.toString(),
     );
   }

@@ -17,6 +17,8 @@ Future<void> openCircularPdf(
   required String title,
   required List<int> primaryIds,
   required Future<String?> Function(int primaryId) fetchAdvertisementUrl,
+  Future<String?> Function(List<int> primaryIds)?
+      fetchMajorityAdvertisementUrl,
   String? fallbackUrl,
 }) async {
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -40,18 +42,12 @@ Future<void> openCircularPdf(
   try {
     final ids = primaryIds.where((id) => id != 0).toList();
     if (ids.isNotEmpty) {
-      // বিজ্ঞপ্তি পুরো সার্কুলারের একটাই — প্রথম পদেই সাধারণত মেলে।
-      url = await fetchAdvertisementUrl(ids.first);
-      if (url == null && ids.length > 1) {
-        // প্রথমে না মিললে বাকিগুলো একসাথে খোঁজা হয়, একে একে নয়।
-        final rest = await Future.wait(ids.skip(1).map(fetchAdvertisementUrl));
-        for (final u in rest) {
-          if (u != null) {
-            url = u;
-            break;
-          }
-        }
+      // সংখ্যাগরিষ্ঠ file-টাই আসল বিজ্ঞপ্তি — কোনো এক পদের file
+      // Teletalk-এ ভুল বসানো থাকলে (Tax Zone-8 ঘটনা) ধরা পড়ে।
+      if (fetchMajorityAdvertisementUrl != null) {
+        url = await fetchMajorityAdvertisementUrl(ids);
       }
+      url ??= await fetchAdvertisementUrl(ids.first);
     }
   } catch (_) {
     url = null;

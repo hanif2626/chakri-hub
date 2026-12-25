@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../services/autofill_status_service.dart';
 import '../services/background_tasks.dart';
 import '../services/backup_service.dart';
+import '../services/notification_service.dart';
 import '../services/teletalk_service.dart';
 import '../services/theme_settings.dart';
 import '../services/update_service.dart';
@@ -157,6 +158,8 @@ class _HomeScreenState extends State<HomeScreen> {
         title: circular.org,
         primaryIds: [for (final d in circular.designations) d.primaryId],
         fetchAdvertisementUrl: widget.controller.teletalk.fetchAdvertisementUrl,
+        fetchMajorityAdvertisementUrl:
+            widget.controller.teletalk.fetchMajorityAdvertisementUrl,
         fallbackUrl: circular.designations.isNotEmpty
             ? circular.designations.first.detailsUrl
             : null,
@@ -690,6 +693,7 @@ class _HomeScreenState extends State<HomeScreen> {
     var driveAuto = await widget.controller.driveAutoBackupEnabled();
     var driveInterval = await widget.controller.driveAutoBackupIntervalDays();
     var driveBusy = false;
+    var lastBgCheck = await store.loadLastBackgroundCheckAt();
     if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
@@ -737,13 +741,53 @@ class _HomeScreenState extends State<HomeScreen> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('নতুন সার্কুলারের নোটিফিকেশন'),
-                  subtitle: const Text('আপনার লক্ষ্যের নতুন সার্কুলার এলে জানাবে'),
+                  subtitle: const Text('নতুন সার্কুলার এলে জানাবে'),
                   value: notif,
                   onChanged: (v) async {
                     setSheet(() => notif = v);
                     await store.setCircularNotificationsEnabled(v);
                   },
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 4),
+                  child: Text(
+                    lastBgCheck == null
+                        ? 'শেষ background চেক: এখনো হয়নি'
+                        : 'শেষ background চেক: ${bnDate(lastBgCheck)} '
+                            '${bnNum(lastBgCheck!.hour.toString().padLeft(2, '0'))}:'
+                            '${bnNum(lastBgCheck!.minute.toString().padLeft(2, '0'))}',
+                    style: Theme.of(sheetContext).textTheme.bodySmall,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('পরীক্ষামূলক নোটিফিকেশন পাঠান'),
+                    onPressed: () async {
+                      try {
+                        await NotificationService.showTest();
+                        lastBgCheck =
+                            await store.loadLastBackgroundCheckAt();
+                        setSheet(() {});
+                        if (sheetContext.mounted) {
+                          ScaffoldMessenger.of(sheetContext).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'নোটিফিকেশন পাঠানো হয়েছে — উপরে দেখুন ✅')));
+                        }
+                      } catch (e) {
+                        if (sheetContext.mounted) {
+                          ScaffoldMessenger.of(sheetContext).showSnackBar(
+                              SnackBar(
+                                  content:
+                                      Text('নোটিফিকেশন পাঠানো যায়নি: $e')));
+                        }
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.auto_fix_high),

@@ -233,7 +233,10 @@ class TeletalkService {
     }.toList();
   }
 
-  Future<bool> _isPdfUrl(String u) async {
+  /// PDF ঠিকানা যাচাই করে মোট file size-সহ ফেরত দেয় (range উত্তরের
+  /// content-range থেকে; না মিললে size null)। size দিয়ে একই
+  /// বিজ্ঞপ্তির আলাদা নামের file চেনা যায় — সংখ্যাগরিষ্ঠ বাছাইয়ে লাগে।
+  Future<({bool ok, int? size})> _pdfUrlInfo(String u) async {
     try {
       final r = await http.get(Uri.parse(u), headers: {
         'user-agent': _ua,
@@ -242,15 +245,24 @@ class TeletalkService {
       final ct = (r.headers['content-type'] ?? '').toLowerCase();
       final magic = r.bodyBytes.length >= 4 &&
           String.fromCharCodes(r.bodyBytes.take(4)) == '%PDF';
-      return (r.statusCode == 200 || r.statusCode == 206) &&
+      final ok = (r.statusCode == 200 || r.statusCode == 206) &&
           (magic || ct.contains('pdf') || ct.contains('octet-stream'));
+      int? size;
+      final range = r.headers['content-range'] ?? '';
+      final slash = range.lastIndexOf('/');
+      if (slash >= 0) size = int.tryParse(range.substring(slash + 1).trim());
+      size ??= r.statusCode == 200
+          ? int.tryParse(r.headers['content-length'] ?? '')
+          : null;
+      return (ok: ok, size: size);
     } catch (_) {
-      return false;
+      return (ok: false, size: null);
     }
   }
 
-  /// সার্কুলারের বিজ্ঞপ্তি PDF-এর লিংক খোঁজে (বিস্তারিত API থেকে)।
-  Future<String?> fetchAdvertisementUrl(int primaryId) async {
+  /// একটি পদের বিজ্ঞপ্তি PDF-এর লিংক ও file size (বিস্তারিত API থেকে)।
+  Future<({String url, int? size})?> _fetchAdvertisementInfo(
+      int primaryId) async {
     if (primaryId == 0) return null;
     try {
       final body = await _get(
@@ -262,20 +274,70 @@ class TeletalkService {
       final details = Map<String, dynamic>.from((m['details'] as Map?) ?? {});
       final path = (details['advertisement_file'] ?? '').toString().trim();
       if (path.isEmpty) return null;
-      if (path.startsWith('http://') || path.startsWith('https://')) return path;
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        final info = await _pdfUrlInfo(path);
+        return (url: path, size: info.size);
+      }
       final candidates = advertisementCandidates(path);
       // সব ঠিকানা একসাথে পরীক্ষা হয় — একে একে নয়, তাই অপেক্ষা কমে।
       // ফলাফল থেকে আগের অগ্রাধিকার-ক্রমেই প্রথম সফলটা নেওয়া হয়।
       final results = await Future.wait([
-        for (final u in candidates) _isPdfUrl(u),
+        for (final u in candidates) _pdfUrlInfo(u),
       ]);
       for (var i = 0; i < candidates.length; i++) {
-        if (results[i]) return candidates[i];
+        if (results[i].ok) {
+          return (url: candidates[i], size: results[i].size);
+        }
       }
-      return candidates.first;
+      return (url: candidates.first, size: null);
     } catch (_) {
       return null;
     }
+  }
+
+  /// সার্কুলারের বিজ্ঞপ্তি PDF-এর লিংক খোঁজে (বিস্তারিত API থেকে)।
+  Future<String?> fetchAdvertisementUrl(int primaryId) async =>
+      (await _fetchAdvertisementInfo(primaryId))?.url;
+
+  /// সংখ্যাগরিষ্ঠ file বাছাই: একই size-এর file একই বিজ্ঞপ্তি ধরা হয়
+  /// (নাম আলাদা হলেও)। সবচেয়ে বেশি পদের সাথে মেলা file-টাই আসল;
+  /// সমান হলে আগেরটাই থাকে। size না জানলে ঠিকানা দিয়েই মিল ধরা হয়।
+  static String? majorityAdvertisementUrl(
+      List<({String url, int? size})?> infos) {
+    final counts = <String, int>{};
+    final firstUrl = <String, String>{};
+    for (final info in infos) {
+      if (info == null) continue;
+      final key = info.size != null ? 's${info.size}' : 'u${info.url}';
+      counts[key] = (counts[key] ?? 0) + 1;
+      firstUrl.putIfAbsent(key, () => info.url);
+    }
+    String? bestKey;
+    var bestCount = 0;
+    for (final info in infos) {
+      if (info == null) continue;
+      final key = info.size != null ? 's${info.size}' : 'u${info.url}';
+      if ((counts[key] ?? 0) > bestCount) {
+        bestCount = counts[key]!;
+        bestKey = key;
+      }
+    }
+    return bestKey == null ? null : firstUrl[bestKey];
+  }
+
+  /// সার্কুলারের আসল বিজ্ঞপ্তি PDF: প্রথম পদেই থামা নয় — প্রথম
+  /// ৫ পদের file একসাথে এনে সংখ্যাগরিষ্ঠটাই খোলা হয়। Teletalk-এ
+  /// কোনো এক পদের file ভুল বসানো থাকলে (Tax Zone-8-এ সেনাবাহিনীর
+  /// PDF বসানো ছিল) সেটা এতে ধরা পড়ে। কিছুই না মিললে null।
+  Future<String?> fetchMajorityAdvertisementUrl(List<int> primaryIds) async {
+    final ids = <int>{
+      for (final id in primaryIds)
+        if (id != 0) id,
+    }.take(5).toList();
+    if (ids.isEmpty) return null;
+    if (ids.length == 1) return fetchAdvertisementUrl(ids.first);
+    final infos = await Future.wait(ids.map(_fetchAdvertisementInfo));
+    return majorityAdvertisementUrl(infos);
   }
 
 

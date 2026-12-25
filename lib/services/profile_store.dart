@@ -15,6 +15,7 @@ class ProfileStore {
   static const _circularNotificationsKey = 'circular_notifications_v1';
   static const _lastCircularTotalKey = 'last_circular_total_v1';
   static const _lastFullCheckAtKey = 'last_full_circular_check_at_v1';
+  static const _lastBackgroundCheckAtKey = 'last_background_check_at_v1';
   static const _batteryPromptAtKey = 'battery_prompt_at_v1';
   static const _paymentsKey = 'payments_v1';
   static const _savedCircularsKey = 'saved_circulars_v1';
@@ -238,6 +239,19 @@ class ProfileStore {
   Future<void> saveLastFullCheckAt(DateTime at) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_lastFullCheckAtKey, at.millisecondsSinceEpoch);
+  }
+
+  /// শেষ background (WorkManager) চেকের সময় — Settings-এ দেখানো হয়,
+  /// যাতে background সত্যিই চলছে কিনা চোখে দেখা যায়।
+  Future<DateTime?> loadLastBackgroundCheckAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_lastBackgroundCheckAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> saveLastBackgroundCheckAt(DateTime at) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastBackgroundCheckAtKey, at.millisecondsSinceEpoch);
   }
 
   /// Battery "No restrictions" চালুর অনুরোধ শেষবার কখন দেখানো হয়েছে।

@@ -48,15 +48,22 @@ Future<void> _initServices() async {
         .initialize()
         .timeout(const Duration(seconds: 10));
   } catch (_) {}
+  // প্রতিটা কাজ আলাদা try-তে: একটা ব্যর্থ হলে বাকিগুলো আটকাবে না।
+  // আগে একই try-তে notification initialize ব্যর্থ হলেই background
+  // check নিবন্ধনই হতো না (icon বাদ পড়ার ঘটনা, v60–v124)।
+  try {
+    await registerCircularCheckTask()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
+  } catch (_) {}
+  try {
+    await registerAutoBackupTask()
+        .timeout(const Duration(seconds: 5), onTimeout: () {});
+  } catch (_) {}
   try {
     await NotificationService.initialize()
         .timeout(const Duration(seconds: 5), onTimeout: () {});
-    await registerCircularCheckTask()
-        .timeout(const Duration(seconds: 5), onTimeout: () {});
-    await registerAutoBackupTask()
-        .timeout(const Duration(seconds: 5), onTimeout: () {});
   } catch (_) {
-    // নোটিফিকেশন/background সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
+    // নোটিফিকেশন সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }
   // Drive অটো ব্যাকআপ চালু থাকলে ও সময় হলে নীরবে ব্যাকআপ।
   unawaited(DriveBackupService(ProfileStore()).autoBackupIfDue());
@@ -216,12 +223,9 @@ class _RootScreenState extends State<RootScreen> {
         for (var attempt = 0; attempt < 4; attempt++) {
           for (final circular in _controller.circulars) {
             if (circular.id != id) continue;
-            String? url;
-            for (final d in circular.designations) {
-              url = await _controller.teletalk
-                  .fetchAdvertisementUrl(d.primaryId);
-              if (url != null) break;
-            }
+            final url = await _controller.teletalk
+                .fetchMajorityAdvertisementUrl(
+                    [for (final d in circular.designations) d.primaryId]);
             if (!mounted) return;
             if (url != null && url.toLowerCase().contains('.pdf')) {
               navigatorKey.currentState?.push(
