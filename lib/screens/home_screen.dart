@@ -688,12 +688,22 @@ class _HomeScreenState extends State<HomeScreen> {
     var notif = await store.circularNotificationsEnabled();
     var autoFreq = await widget.controller.autoBackupFrequency();
     var lastAuto = await widget.controller.lastAutoBackupAt();
+    var autoAttempt = await widget.controller.autoBackupAttempt();
     var driveEmail = await widget.controller.driveAccountEmail();
     var lastDrive = await widget.controller.lastDriveBackupAt();
+    var driveAttempt = await widget.controller.driveBackupAttempt();
     var driveAuto = await widget.controller.driveAutoBackupEnabled();
     var driveInterval = await widget.controller.driveAutoBackupIntervalDays();
     var driveBusy = false;
     var lastBgCheck = await store.loadLastBackgroundCheckAt();
+    // তারিখের সাথে সময়ও: প্রতিদিনের ব্যাকআপ হয়েছে কিনা
+    // নিজে যাচাই করা যাবে।
+    String fmtAt(DateTime d) =>
+        '${bnDate(d)} ${bnNum(d.hour.toString().padLeft(2, '0'))}:'
+        '${bnNum(d.minute.toString().padLeft(2, '0'))}';
+    String attemptLine(({DateTime? at, String? result}) a) => a.at == null
+        ? 'শেষ চেষ্টা: এখনো হয়নি'
+        : 'শেষ চেষ্টা: ${fmtAt(a.at!)} — ${a.result ?? ''}';
     if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
@@ -802,11 +812,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 Text(
-                  lastAuto == null
-                      ? 'সাইন-ইন লাগবে না — বাছা ব্যবধানে ফোনের ভেতরেই '
-                          'ব্যাকআপ ফাইল তৈরি হবে। এখনো অটো ব্যাকআপ হয়নি।'
-                      : 'সাইন-ইন লাগবে না — ফোনের ভেতরেই তৈরি হয়। '
-                          'শেষ অটো ব্যাকআপ: ${bnDate(lastAuto)}',
+                  '${lastAuto == null ? 'সাইন-ইন লাগবে না — বাছা ব্যবধানে ফোনের ভেতরেই ব্যাকআপ ফাইল তৈরি হবে। এখনো অটো ব্যাকআপ হয়নি।' : 'সাইন-ইন লাগবে না — ফোনের ভেতরেই তৈরি হয়। শেষ সফল অটো ব্যাকআপ: ${fmtAt(lastAuto!)}'}'
+                  '\n${attemptLine(autoAttempt)}',
                   style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 6),
@@ -822,9 +829,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           try {
                             await widget.controller
                                 .setAutoBackupFrequency(f);
-                            await registerAutoBackupTask();
+                            await registerAutoBackupTask(
+                                settingsChanged: true);
                             lastAuto =
                                 await widget.controller.lastAutoBackupAt();
+                            autoAttempt = await widget.controller
+                                .autoBackupAttempt();
                             setSheet(() {});
                             if (sheetContext.mounted) {
                               ScaffoldMessenger.of(sheetContext)
@@ -835,6 +845,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                               'প্রথম ব্যাকআপ হয়ে গেছে ✅')));
                             }
                           } catch (e) {
+                            autoAttempt = await widget.controller
+                                .autoBackupAttempt();
+                            setSheet(() {});
                             if (sheetContext.mounted) {
                               ScaffoldMessenger.of(sheetContext)
                                   .showSnackBar(SnackBar(
@@ -860,12 +873,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 Text(
-                  driveEmail == null
-                      ? 'আপনার সব তথ্য আপনার নিজের Google অ্যাকাউন্টেই '
-                          'থাকবে, আমাদের কোনো সার্ভারে যাবে না। ফোন '
-                          'বদলালে একই অ্যাকাউন্টে সব ফেরত আসবে।'
-                      : 'অ্যাকাউন্ট: $driveEmail\n'
-                          '${lastDrive == null ? 'এখনো Drive ব্যাকআপ হয়নি।' : 'শেষ Drive ব্যাকআপ: ${bnDate(lastDrive)}'}',
+                  '${driveEmail == null ? 'আপনার সব তথ্য আপনার নিজের Google অ্যাকাউন্টেই থাকবে, আমাদের কোনো সার্ভারে যাবে না। ফোন বদলালে একই অ্যাকাউন্টে সব ফেরত আসবে।' : 'অ্যাকাউন্ট: $driveEmail\n${lastDrive == null ? 'এখনো Drive ব্যাকআপ হয়নি।' : 'শেষ সফল Drive ব্যাকআপ: ${fmtAt(lastDrive!)}'}'}'
+                  '\n${attemptLine(driveAttempt)}',
                   style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 6),
@@ -897,6 +906,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                               'Drive ব্যাকআপ হয়নি: $e')));
                                 }
                               } finally {
+                                driveAttempt = await widget.controller
+                                    .driveBackupAttempt();
                                 setSheet(() => driveBusy = false);
                               }
                             },
@@ -941,11 +952,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Drive অটো ব্যাকাপ'),
                   subtitle: const Text(
-                      'বাছা ব্যবধানে অ্যাপ খুললে নিজে নিজে ব্যাকাপ হবে'),
+                      'বাছা ব্যবধানে অ্যাপ খুললে ও অ্যাপ বন্ধ থাকলেও '
+                      '(ইন্টারনেট থাকলে) নিজে নিজে ব্যাকাপ হবে'),
                   value: driveAuto,
                   onChanged: (v) async {
                     setSheet(() => driveAuto = v);
-                    await widget.controller.setDriveAutoBackupEnabled(v);
+                    try {
+                      await widget.controller.setDriveAutoBackupEnabled(v);
+                      await registerDriveAutoBackupTask(
+                          settingsChanged: true);
+                    } catch (e) {
+                      if (sheetContext.mounted) {
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                            SnackBar(
+                                content: Text(
+                                    'Drive অটো ব্যাকাপ নিবন্ধন হয়নি: $e')));
+                      }
+                    }
+                    driveAttempt =
+                        await widget.controller.driveBackupAttempt();
+                    setSheet(() {});
                   },
                 ),
                 if (driveAuto)
@@ -953,6 +979,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     spacing: 8,
                     children: [
                       for (final (days, label) in [
+                        (1, 'প্রতিদিন'),
                         (7, 'সাপ্তাহিক'),
                         (30, 'মাসিক'),
                       ])
@@ -961,12 +988,36 @@ class _HomeScreenState extends State<HomeScreen> {
                           selected: driveInterval == days,
                           onSelected: (_) async {
                             setSheet(() => driveInterval = days);
-                            await widget.controller
-                                .setDriveAutoBackupIntervalDays(days);
+                            try {
+                              await widget.controller
+                                  .setDriveAutoBackupIntervalDays(days);
+                              await registerDriveAutoBackupTask(
+                                  settingsChanged: true);
+                            } catch (e) {
+                              if (sheetContext.mounted) {
+                                ScaffoldMessenger.of(sheetContext)
+                                    .showSnackBar(SnackBar(
+                                        content: Text(
+                                            'Drive অটো ব্যাকাপ নিবন্ধন হয়নি: $e')));
+                              }
+                            }
+                            driveAttempt = await widget.controller
+                                .driveBackupAttempt();
+                            setSheet(() {});
                           },
                         ),
                     ],
                   ),
+                const SizedBox(height: 4),
+                Text(
+                  'অ্যাপ বন্ধ থাকা অবস্থায় ব্যাকআপের জন্য ফোনের '
+                  'battery সাশ্রয়ে Job Hub-কে "No restrictions" ও '
+                  'Autostart চালু রাখুন (Vivo: Settings → Apps → '
+                  'Job Hub, অথবা iManager → Autostart manager)। '
+                  'নইলে background ব্যাকআপ দেরি হতে পারে — তবে '
+                  'অ্যাপ খুললেই due ব্যাকআপ হয়ে যাবে।',
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
+                ),
                 if (driveEmail != null)
                   Align(
                     alignment: Alignment.centerLeft,

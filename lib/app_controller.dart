@@ -369,6 +369,9 @@ class AppController extends ChangeNotifier {
 
   Future<DateTime?> lastAutoBackupAt() => store.lastAutoBackupAt();
 
+  Future<({DateTime? at, String? result})> autoBackupAttempt() =>
+      store.autoBackupAttempt();
+
   Future<File?> latestAutoBackup() =>
       BackupService(store).latestAutoBackup();
 
@@ -402,6 +405,9 @@ class AppController extends ChangeNotifier {
   Future<String?> driveAccountEmail() => store.driveAccountEmail();
 
   Future<DateTime?> lastDriveBackupAt() => store.lastDriveBackupAt();
+
+  Future<({DateTime? at, String? result})> driveBackupAttempt() =>
+      store.driveBackupAttempt();
 
   Future<bool> driveAutoBackupEnabled() => store.driveAutoBackupEnabled();
 

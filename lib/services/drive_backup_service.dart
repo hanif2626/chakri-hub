@@ -48,12 +48,23 @@ class DriveBackupService {
   }
 
   /// আগের সাইন-ইন থাকলে নীরবে ফেরত আনা (UI ছাড়া)।
+  /// ব্যর্থ হলে কারণটা ধরে রাখা হয়, যাতে শেষ চেষ্টার ফলাফলে
+  /// আসল কারণ দেখা যায় (চুপচাপ হারিয়ে না যায়)।
+  Object? _silentSignInError;
+
   Future<GoogleSignInAccount?> signInSilently() async {
     await _ensureInitialized();
     try {
-      return await GoogleSignIn.instance
+      final account = await GoogleSignIn.instance
           .attemptLightweightAuthentication();
-    } catch (_) {
+      if (account == null) {
+        _silentSignInError =
+            'আগের Google সাইন-ইন পাওয়া যায়নি (অ্যাপ খুলে একবার '
+            'Drive ব্যাকআপ বোতামে সাইন-ইন করুন)';
+      }
+      return account;
+    } catch (e) {
+      _silentSignInError = e;
       return null;
     }
   }
@@ -82,7 +93,10 @@ class DriveBackupService {
   Future<GoogleSignInAccount> _account({required bool interactive}) async {
     final silent = await signInSilently();
     if (silent != null) return silent;
-    if (!interactive) throw StateError('Google অ্যাকাউন্ট সাইন-ইন করা নেই');
+    if (!interactive) {
+      throw StateError(
+          'Google অ্যাকাউন্ট সাইন-ইন করা নেই: $_silentSignInError');
+    }
     return signIn();
   }
 
@@ -107,7 +121,24 @@ class DriveBackupService {
 
   /// এখনই ব্যাকআপ: প্রোফাইল + ট্র্যাকার + আবেদন + ডকুমেন্ট
   /// (NID ছবি বাদ — ফাইল ব্যাকআপের একই নিয়ম)।
+  /// সফল/ব্যর্থ — দুটোই শেষ চেষ্টা হিসেবে সেভ হয়, যাতে
+  /// Settings-এ আসল কারণসহ দেখা যায়; ব্যর্থ হলে error উপরে যায়।
   Future<DateTime> backupNow({bool interactive = true}) async {
+    try {
+      final at = await _backupNow(interactive: interactive);
+      await store.saveDriveBackupAttempt(at, 'সফল ✅');
+      return at;
+    } catch (e) {
+      try {
+        final msg = e.toString();
+        await store.saveDriveBackupAttempt(DateTime.now(),
+            'ব্যর্থ: ${msg.length > 300 ? msg.substring(0, 300) : msg}');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<DateTime> _backupNow({required bool interactive}) async {
     final account = await _account(interactive: interactive);
     final token = await _accessToken(account, interactive: interactive);
     final data = await BackupService(store).buildBackupData();
@@ -176,18 +207,26 @@ class DriveBackupService {
     return result;
   }
 
-  /// অটো ব্যাকআপ চালু থাকলে ও শেষ ব্যাকআপের ২৪ ঘণ্টা পেরোলে
-  /// নীরবে ব্যাকআপ নেয়। ব্যর্থ হলে চুপচাপ বাদ — অ্যাপ আটকাবে না।
-  Future<void> autoBackupIfDue() async {
+  /// অটো ব্যাকআপ চালু থাকলে ও বাছা ব্যবধান (১/৭/৩০ দিন)
+  /// পেরোলে নীরবে ব্যাকআপ নেয়। অ্যাপ খোলার সময় ও background
+  /// কাজ — দুই জায়গা থেকেই ডাকা হয়।
+  /// ফেরত: true = ব্যাকআপ হয়েছে বা এখন due নয়;
+  /// false = due ছিল কিন্তু ব্যর্থ (কারণ শেষ চেষ্টায় সেভ হয়েছে,
+  /// background কাজ তখন backoff দিয়ে আবার চেষ্টা করবে, আর শেষ
+  /// সফল সময় বদলায়নি বলে পরের অ্যাপ খোলাতেও আবার চেষ্টা হবে)।
+  Future<bool> autoBackupIfDue() async {
     try {
-      if (!await store.driveAutoBackupEnabled()) return;
+      if (!await store.driveAutoBackupEnabled()) return true;
       final days = await store.driveAutoBackupIntervalDays();
       final last = await store.lastDriveBackupAt();
       if (last != null &&
           DateTime.now().difference(last) < Duration(days: days)) {
-        return;
+        return true;
       }
       await backupNow(interactive: false);
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

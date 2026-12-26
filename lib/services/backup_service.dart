@@ -124,6 +124,7 @@ class BackupService {
     final file = File('${dir.path}/jobhub-auto-backup-$stamp.json');
     await file.writeAsString(jsonEncode(data));
     await store.saveLastAutoBackupAt(now);
+    await store.saveAutoBackupAttempt(now, 'সফল ✅');
     final files = await autoBackupFiles();
     for (final old in files.skip(_keepAutoBackups)) {
       try {
@@ -158,7 +159,19 @@ class BackupService {
     if (!freq.isDue(await store.lastAutoBackupAt(), DateTime.now())) {
       return null;
     }
-    return createAutoBackup();
+    try {
+      return await createAutoBackup();
+    } catch (e) {
+      // ব্যর্থতা চুপচাপ হারাবে না: আসল কারণ Settings-এ দেখা যাবে,
+      // আর error উপরে যাবে যাতে background কাজ backoff-এ আবার
+      // চেষ্টা করে। শেষ সফল ব্যাকআপের সময় বদলায় না, তাই পরের
+      // অ্যাপ খোলাতেও আবার চেষ্টা হবে।
+      try {
+        await store.saveAutoBackupAttempt(
+            DateTime.now(), 'ব্যর্থ: $e');
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   /// ব্যাকআপ ফাইল থেকে ডেটা ফেরত আনা। বিদ্যমান ডেটা মুছে না —

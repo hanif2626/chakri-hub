@@ -28,6 +28,14 @@ class ProfileStore {
   static const _driveAutoBackupKey = 'drive_auto_backup_v1';
   static const _driveAutoIntervalKey = 'drive_auto_interval_days_v1';
   static const _autoBackupPromptShownKey = 'auto_backup_prompt_shown_v1';
+  // শেষ চেষ্টা ও তার ফলাফল (সফল/ব্যর্থের আসল কারণ) — Settings-এ
+  // দেখানো হয়, যাতে ব্যাকআপ চুপচাপ ব্যর্থ হলে বোঝা যায়।
+  static const _autoBackupAttemptAtKey = 'last_auto_backup_attempt_at_v1';
+  static const _autoBackupAttemptResultKey =
+      'last_auto_backup_attempt_result_v1';
+  static const _driveBackupAttemptAtKey = 'last_drive_backup_attempt_at_v1';
+  static const _driveBackupAttemptResultKey =
+      'last_drive_backup_attempt_result_v1';
 
   /// পদ আইডি অনুযায়ী ফি পেমেন্টের রেকর্ড (User ID, Password, অবস্থা)।
   Future<Map<String, Map<String, dynamic>>> loadPayments() async {
@@ -289,6 +297,23 @@ class ProfileStore {
     await prefs.setInt(_lastAutoBackupAtKey, at.millisecondsSinceEpoch);
   }
 
+  /// লোকাল অটো ব্যাকআপের শেষ চেষ্টা: কখন ও ফলাফল কী
+  /// (সফল, নাকি ব্যর্থ হলে আসল কারণসহ)।
+  Future<void> saveAutoBackupAttempt(DateTime at, String result) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_autoBackupAttemptAtKey, at.millisecondsSinceEpoch);
+    await prefs.setString(_autoBackupAttemptResultKey, result);
+  }
+
+  Future<({DateTime? at, String? result})> autoBackupAttempt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_autoBackupAttemptAtKey);
+    return (
+      at: ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms),
+      result: prefs.getString(_autoBackupAttemptResultKey),
+    );
+  }
+
   /// Google Drive ব্যাকআপে বাছা অ্যাকাউন্টের email (দেখানোর জন্য)।
   Future<String?> driveAccountEmail() async {
     final prefs = await SharedPreferences.getInstance();
@@ -315,6 +340,23 @@ class ProfileStore {
     await prefs.setInt(_lastDriveBackupAtKey, at.millisecondsSinceEpoch);
   }
 
+  /// Drive ব্যাকআপের শেষ চেষ্টা: কখন ও ফলাফল কী
+  /// (সফল, নাকি ব্যর্থ হলে আসল কারণসহ)।
+  Future<void> saveDriveBackupAttempt(DateTime at, String result) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_driveBackupAttemptAtKey, at.millisecondsSinceEpoch);
+    await prefs.setString(_driveBackupAttemptResultKey, result);
+  }
+
+  Future<({DateTime? at, String? result})> driveBackupAttempt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_driveBackupAttemptAtKey);
+    return (
+      at: ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms),
+      result: prefs.getString(_driveBackupAttemptResultKey),
+    );
+  }
+
   /// Drive অটো ব্যাকআপ (প্রতিদিন, অ্যাপ খুললে) চালু কিনা।
   Future<bool> driveAutoBackupEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -326,8 +368,8 @@ class ProfileStore {
     await prefs.setBool(_driveAutoBackupKey, value);
   }
 
-  /// Drive অটো ব্যাকাপের ব্যবধান (দিন): ৭ সাপ্তাহিক, ৩০ মাসিক।
-  /// পুরনো ব্যবহারকারীর জন্য ডিফল্ট ১ (প্রতিদিন, আগের আচরণ)।
+  /// Drive অটো ব্যাকাপের ব্যবধান (দিন): ১ প্রতিদিন, ৭ সাপ্তাহিক,
+  /// ৩০ মাসিক। পুরনো ব্যবহারকারীর জন্য ডিফল্ট ১ (প্রতিদিন)।
   Future<int> driveAutoBackupIntervalDays() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(_driveAutoIntervalKey) ?? 1;

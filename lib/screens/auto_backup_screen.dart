@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
+import '../services/background_tasks.dart';
 
 /// নীতিতে সম্মতির পর একবারই আসে: অটো ব্যাকাপ চালু করার পর্দা।
-/// সাপ্তাহিক/মাসিক বাছলে Gmail বাছাই আসে; না চাইলে সোজা অ্যাপে।
-/// পরে Settings থেকেও বদলানো যায়।
+/// প্রতিদিন/সাপ্তাহিক/মাসিক বাছলে Gmail বাছাই আসে; না চাইলে
+/// সোজা অ্যাপে। পরে Settings থেকেও বদলানো যায়।
 class AutoBackupScreen extends StatefulWidget {
   final AppController controller;
   final VoidCallback onDone;
@@ -26,6 +27,13 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
       await widget.controller.driveBackupNow();
       await widget.controller.setDriveAutoBackupIntervalDays(days);
       await widget.controller.setDriveAutoBackupEnabled(true);
+      // background কাজ এখনই নিবন্ধন: নইলে পরের অ্যাপ খোলার আগে
+      // অ্যাপ বন্ধ থাকলে ব্যাকআপ হতো না। নিবন্ধন ব্যর্থ হলেও
+      // ব্যাকআপ চালু আছে; কারণ Settings-এ দেখা যাবে ও পরের
+      // অ্যাপ খোলায় আবার চেষ্টা হবে।
+      try {
+        await registerDriveAutoBackupTask(settingsChanged: true);
+      } catch (_) {}
       widget.onDone();
     } catch (e) {
       if (mounted) {
@@ -73,6 +81,11 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
               ],
               const SizedBox(height: 28),
               FilledButton(
+                onPressed: _busy ? null : () => _choose(1),
+                child: const Text('প্রতিদিন'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonal(
                 onPressed: _busy ? null : () => _choose(7),
                 child: const Text('সাপ্তাহিক'),
               ),

@@ -49,12 +49,22 @@ Future<void> _initServices() async {
   } catch (_) {
     // নোটিফিকেশন সেটআপ ব্যর্থ হলেও অ্যাপ চলবে।
   }
+  // Drive অটো ব্যাকআপ due থাকলে সবার আগে শুরু: আগে এটা PDF/ads
+  // তৈরি শেষ হওয়ার পরে ছিল, তাই অল্প সময়ের জন্য অ্যাপ খুলে
+  // বন্ধ করে দিলে ব্যাকআপ শুরুই হতো না। ব্যর্থ হলে কারণ শেষ
+  // চেষ্টায় সেভ থাকে (Settings-এ দেখা যাবে)।
+  unawaited(DriveBackupService(ProfileStore()).autoBackupIfDue());
   try {
     await registerCircularCheckTask()
         .timeout(const Duration(seconds: 5), onTimeout: () {});
   } catch (_) {}
   try {
+    // ভেতরে due লোকাল ব্যাকআপও হয়, তাই সময় একটু বেশি।
     await registerAutoBackupTask()
+        .timeout(const Duration(seconds: 15), onTimeout: () {});
+  } catch (_) {}
+  try {
+    await registerDriveAutoBackupTask()
         .timeout(const Duration(seconds: 5), onTimeout: () {});
   } catch (_) {}
   try {
@@ -65,8 +75,6 @@ Future<void> _initServices() async {
         .initialize()
         .timeout(const Duration(seconds: 10));
   } catch (_) {}
-  // Drive অটো ব্যাকআপ চালু থাকলে ও সময় হলে নীরবে ব্যাকআপ।
-  unawaited(DriveBackupService(ProfileStore()).autoBackupIfDue());
 }
 
 class JobHubApp extends StatelessWidget {

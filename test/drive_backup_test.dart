@@ -39,6 +39,27 @@ void main() {
     expect(await store.driveAccountEmail(), isNull);
   });
 
+  test('প্রতিদিন (১ দিন) ব্যবধান ও শেষ চেষ্টার ফলাফল save/load হয়',
+      () async {
+    final store = ProfileStore();
+    // ডিফল্ট ব্যবধান প্রতিদিন (১) — Settings-এও প্রতিদিন বাছা যায়।
+    expect(await store.driveAutoBackupIntervalDays(), 1);
+    await store.setDriveAutoBackupIntervalDays(1);
+    expect(await store.driveAutoBackupIntervalDays(), 1);
+
+    expect((await store.driveBackupAttempt()).at, isNull);
+    expect((await store.autoBackupAttempt()).at, isNull);
+    final at = DateTime(2026, 12, 26, 20, 30);
+    await store.saveDriveBackupAttempt(at, 'ব্যর্থ: পরীক্ষা');
+    await store.saveAutoBackupAttempt(at, 'সফল ✅');
+    final drive = await store.driveBackupAttempt();
+    expect(drive.at, at);
+    expect(drive.result, 'ব্যর্থ: পরীক্ষা');
+    final local = await store.autoBackupAttempt();
+    expect(local.at, at);
+    expect(local.result, 'সফল ✅');
+  });
+
   test('Drive থেকে আসা JSON importFromJson দিয়ে ফেরত আসে', () async {
     final store = ProfileStore();
     final backup = jsonEncode({
