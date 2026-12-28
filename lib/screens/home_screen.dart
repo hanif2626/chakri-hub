@@ -73,8 +73,10 @@ class _AdBannerState extends State<AdBanner> {
         child: AdWidget(ad: _ad!),
       );
     }
-    // Ad load না হলে ফাঁকা "বিজ্ঞাপনের জায়গা" box থাকবে না।
-    return const SizedBox.shrink();
+    // AdMob accidental-click নীতি: ad load হওয়ার সময় layout
+    // যেন লাফ না দেয়, banner-এর জায়গা (320x50) আগে থেকেই
+    // ধরে রাখা হয়। কোনো লেখা/box দেখানো হয় না।
+    return const SizedBox(width: 320, height: 50);
   }
 }
 
